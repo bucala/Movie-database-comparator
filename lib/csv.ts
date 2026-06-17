@@ -12,20 +12,18 @@ export function parseMovieCsv(file: File, skipFirstRow: boolean): Promise<MovieR
       complete(results) {
         try {
           const data = skipFirstRow ? results.data.slice(1) : results.data;
-          const rows: MovieRow[] = data.map((cols, index) => {
-            const rand = Math.random().toString(36).slice(2, 7);
-            return {
-              localId: `${Date.now()}-${index}-${cols[1] ?? ""}-${rand}`,
-              orderNumber: (cols[0] ?? "").trim(),
-              tmdbId: (cols[1] ?? "").trim(),
-              year: (cols[2] ?? "").trim(),
-              title: (cols[3] ?? "").trim(),
-              tmdbLink: (cols[4] ?? "").trim(),
-              csfdLink: (cols[5] ?? "").trim(),
-              csfdRating: (cols[6] ?? "").trim(),
-              status: (cols[5] ?? "").trim() ? "matched" : "idle"
-            };
-          });
+          const rows: MovieRow[] = data.map((cols) => ({
+            // crypto.randomUUID() je kryptograficky bezpečné a vylučuje kolízie
+            localId: crypto.randomUUID(),
+            orderNumber: (cols[0] ?? "").trim(),
+            tmdbId: (cols[1] ?? "").trim(),
+            year: (cols[2] ?? "").trim(),
+            title: (cols[3] ?? "").trim(),
+            tmdbLink: (cols[4] ?? "").trim(),
+            csfdLink: (cols[5] ?? "").trim(),
+            csfdRating: (cols[6] ?? "").trim(),
+            status: (cols[5] ?? "").trim() ? "matched" : "idle"
+          }));
           resolve(rows);
         } catch (err) {
           reject(err);
@@ -44,21 +42,19 @@ export function parseMovieJson(file: File): Promise<MovieRow[]> {
     reader.onload = (e) => {
       try {
         const raw = JSON.parse(e.target?.result as string) as Record<string, string>[];
-        const rows: MovieRow[] = raw.map((item, index) => {
-          const rand = Math.random().toString(36).slice(2, 7);
-          return {
-            localId: `json-${Date.now()}-${index}-${rand}`,
-            orderNumber: String(item.orderNumber ?? ""),
-            tmdbId: String(item.tmdbId ?? ""),
-            year: String(item.year ?? ""),
-            title: String(item.title ?? ""),
-            tmdbLink: String(item.tmdbLink ?? ""),
-            csfdLink: String(item.csfdLink ?? ""),
-            csfdRating: String(item.csfdRating ?? ""),
-            status: (item.status as MovieRow["status"]) ?? (item.csfdLink ? "matched" : "idle"),
-            message: item.message ? String(item.message) : undefined
-          };
-        });
+        if (!Array.isArray(raw)) throw new Error("JSON musí byť pole objektov.");
+        const rows: MovieRow[] = raw.map((item) => ({
+          localId: crypto.randomUUID(),
+          orderNumber: String(item.orderNumber ?? ""),
+          tmdbId: String(item.tmdbId ?? ""),
+          year: String(item.year ?? ""),
+          title: String(item.title ?? ""),
+          tmdbLink: String(item.tmdbLink ?? ""),
+          csfdLink: String(item.csfdLink ?? ""),
+          csfdRating: String(item.csfdRating ?? ""),
+          status: (item.status as MovieRow["status"]) ?? (item.csfdLink ? "matched" : "idle"),
+          message: item.message ? String(item.message) : undefined
+        }));
         resolve(rows);
       } catch (err) {
         reject(err);

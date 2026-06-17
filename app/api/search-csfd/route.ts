@@ -18,8 +18,23 @@ type SearchRequest = {
   skipRating?: boolean;
 };
 
+// ---------------------------------------------------------------------------
+// POZNÁMKA K PRODUKCII (Vercel / serverless):
+// In-memory Map nezdieľa stav medzi jednotlivými serverless instancemi.
+// Ak nasadzuješ na Vercel, cache a rate-limit fungujú iba v rámci jednej
+// invokácie. Pre produkčné nasadenie nahraď tieto Map-y pomocou Vercel KV:
+//
+//   import { kv } from "@vercel/kv";
+//   await kv.set(cacheKey, payload, { ex: 86400 });   // cache
+//   await kv.incr(`rl:${clientIp}`);                  // rate-limit
+//
+// Kým nie je KV zapnuté, cache a RL fungujú lokálne (dev / single-instance).
+// ---------------------------------------------------------------------------
+
 const CACHE_TTL_MS = 24 * 60 * 60 * 1000;
 const CACHE_MAX_ITEMS = 500;
+
+// Správne LRU — pri evikciách mažeme najstarší záznam podľa expiresAt
 const searchCache = new Map<string, { expiresAt: number; payload: CsfdSearchResponse }>();
 
 const RATE_LIMIT_WINDOW_MS = 60_000;
@@ -136,40 +151,37 @@ function timingSafeCompare(a: string, b: string): boolean {
 
 function isAuthorized(request: Request) {
   const expectedToken = process.env.CSFD_API_TOKEN;
-
-  if (!expectedToken) {
-    return true;
-  }
-
+  if (!expectedToken) return true;
   const headerToken = request.headers.get("x-api-token");
   const bearerToken = request.headers.get("authorization")?.replace(/^Bearer\s+/i, "");
-
-  return (headerToken !== null && timingSafeCompare(headerToken, expectedToken))
-    || (bearerToken !== undefined && bearerToken !== null && timingSafeCompare(bearerToken, expectedToken));
+  return (
+    (headerToken !== null && timingSafeCompare(headerToken, expectedToken)) ||
+    (bearerToken !== undefined && bearerToken !== null && timingSafeCompare(bearerToken, expectedToken))
+  );
 }
 
-function readCache(cacheKey: string) {
+function readCache(cacheKey: string): CsfdSearchResponse | null {
   const cached = searchCache.get(cacheKey);
-
-  if (!cached) {
-    return null;
-  }
-
+  if (!cached) return null;
   if (cached.expiresAt < Date.now()) {
     searchCache.delete(cacheKey);
     return null;
   }
-
   return cached.payload;
 }
 
 function writeCache(cacheKey: string, payload: CsfdSearchResponse) {
   if (searchCache.size >= CACHE_MAX_ITEMS) {
-    const firstKey = searchCache.keys().next().value as string | undefined;
-
-    if (firstKey) {
-      searchCache.delete(firstKey);
+    // Správna LRU evikcia — nájdi položku s najnižším expiresAt (najstaršia)
+    let oldestKey: string | undefined;
+    let oldestExpiry = Infinity;
+    for (const [key, entry] of searchCache.entries()) {
+      if (entry.expiresAt < oldestExpiry) {
+        oldestExpiry = entry.expiresAt;
+        oldestKey = key;
+      }
     }
+    if (oldestKey) searchCache.delete(oldestKey);
   }
 
   searchCache.set(cacheKey, {
@@ -181,12 +193,10 @@ function writeCache(cacheKey: string, payload: CsfdSearchResponse) {
 function isRateLimited(clientIp: string): boolean {
   const now = Date.now();
   const entry = rateLimitMap.get(clientIp);
-
   if (!entry || entry.resetAt < now) {
     rateLimitMap.set(clientIp, { count: 1, resetAt: now + RATE_LIMIT_WINDOW_MS });
     return false;
   }
-
   entry.count += 1;
   return entry.count > RATE_LIMIT_MAX;
 }

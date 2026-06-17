@@ -36,3 +36,9 @@ export type CsfdSearchResponse = {
 export type StatusFilter = "all" | MatchStatus;
 
 export type RatingFilter = "all" | "none" | "low" | "mid" | "high";
+
+// Konfigurovateľné oneskorenie medzi požiadavkami párovania (ms)
+// Min: 500ms (etiketa voči ČSFD), Max: 5000ms
+export const MATCH_DELAY_MIN_MS = 500;
+export const MATCH_DELAY_MAX_MS = 5000;
+export const MATCH_DELAY_DEFAULT_MS = 950;
