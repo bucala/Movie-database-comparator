@@ -1,6 +1,5 @@
 "use client";
 
-import { useRef } from "react";
 import { Stat } from "@/components/badges";
 import { GearIcon, MoonIcon, SunIcon, UploadIcon } from "@/components/icons";
 import type { Theme } from "@/lib/theme";

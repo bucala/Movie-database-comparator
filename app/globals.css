@@ -2,50 +2,50 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Default Filmy theme ── */
+/* ── Default Filmy theme (matched to MFD) ── */
 :root,
 [data-theme="dark"] {
   color-scheme: dark;
-  --bg: #070a0f;
-  --surface: #10151d;
-  --surface-2: #151d29;
-  --border: #344154;
-  --text: #f8fafc;
-  --text-muted: #d5deea;
-  --text-faint: #9aa9bd;
-  --ink: #f8fafc;
-  --spruce: #facc15;
-  --spruce-hover: #fbbf24;
-  --accent-contrast: #090b10;
-  --ember: #fb7185;
-  --mist: #182232;
-  --shadow: 0 16px 48px rgba(0, 0, 0, 0.42);
-  --badge-success-bg: #064e3b;
-  --badge-success-text: #86efac;
-  --badge-danger-bg: #450a0a;
-  --badge-danger-text: #fca5a5;
-  --badge-warning-bg: #451a03;
-  --badge-warning-text: #fcd34d;
-  --badge-info-bg: #0c4a6e;
-  --badge-info-text: #7dd3fc;
+  --bg: #0a0a0f;
+  --surface: #181820;
+  --surface-2: #1e1e2a;
+  --border: #2a2a3a;
+  --text: #e8e8f0;
+  --text-muted: #9090a8;
+  --text-faint: #55556a;
+  --ink: #e8e8f0;
+  --spruce: #d4a943;
+  --spruce-hover: #f0c060;
+  --accent-contrast: #0a0a0f;
+  --ember: #e06060;
+  --mist: #14141e;
+  --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
+  --badge-success-bg: rgba(34, 170, 80, 0.15);
+  --badge-success-text: #60d080;
+  --badge-danger-bg: rgba(220, 60, 60, 0.12);
+  --badge-danger-text: #e06060;
+  --badge-warning-bg: rgba(212, 169, 67, 0.15);
+  --badge-warning-text: #d4a943;
+  --badge-info-bg: rgba(80, 140, 220, 0.12);
+  --badge-info-text: #6090d0;
 }
 
 /* ── Light mode ── */
 [data-theme="light"] {
   color-scheme: light;
-  --bg: #fff8db;
+  --bg: #faf7ed;
   --surface: #ffffff;
-  --surface-2: #fff2b3;
-  --border: #d7b840;
+  --surface-2: #f5f0dc;
+  --border: #c8b860;
   --text: #161616;
   --text-muted: #3f3f46;
   --text-faint: #71717a;
   --ink: #161616;
-  --spruce: #ca8a04;
-  --spruce-hover: #a16207;
+  --spruce: #a08030;
+  --spruce-hover: #806020;
   --accent-contrast: #ffffff;
   --ember: #b42318;
-  --mist: #fff0a3;
+  --mist: #f0ead0;
   --shadow: 0 12px 36px rgba(22, 22, 22, 0.12);
   --badge-success-bg: #d1fae5;
   --badge-success-text: #065f46;
