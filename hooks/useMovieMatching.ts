@@ -5,8 +5,6 @@ import { wait } from "@/lib/csv";
 import type { CsfdSearchResponse, MovieRow } from "@/lib/types";
 
 export function useMovieMatching(
-  // Rows sú predávané ako getter funkcia aby sme vždy pracovali
-  // s aktuálnym snapshotom — vyhýbame sa stale-closure problému
   getRows: () => MovieRow[],
   updateRow: (localId: string, patch: Partial<MovieRow>) => void,
   apiToken: string,
@@ -16,20 +14,18 @@ export function useMovieMatching(
   const [isMatching, setIsMatching] = useState(false);
   const shouldStopRef = useRef(false);
 
-  async function runMatching() {
+  async function runMatching(onlyUnmatched = false) {
     shouldStopRef.current = false;
     setIsMatching(true);
 
-    // Snapshot riadkov na začiatku — iterujeme stabilné pole
-    // Manuálne zmeny počas párovania sa prejavia cez updateRow
     const rowsSnapshot = getRows();
 
     for (const row of rowsSnapshot) {
       if (shouldStopRef.current) break;
 
-      // Vždy čítame aktuálny stav riadku (nie snapshot)
       const current = getRows().find((r) => r.localId === row.localId);
-      if (!current || current.csfdLink || !current.title) continue;
+      if (!current || !current.title) continue;
+      if (onlyUnmatched && current.csfdLink) continue;
 
       updateRow(row.localId, { status: "loading", message: undefined });
 

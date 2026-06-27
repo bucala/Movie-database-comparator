@@ -9,13 +9,13 @@ const config: Config = {
   theme: {
     extend: {
       colors: {
-        ink: "#f8fafc",
-        mist: "#182232",
-        spruce: "#facc15",
-        ember: "#fb7185"
+        ink: "#e8e8f0",
+        mist: "#14141e",
+        spruce: "#d4a943",
+        ember: "#e06060"
       },
       boxShadow: {
-        soft: "0 16px 48px rgba(0, 0, 0, 0.42)"
+        soft: "0 16px 48px rgba(0, 0, 0, 0.5)"
       }
     }
   },

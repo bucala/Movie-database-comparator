@@ -15,7 +15,7 @@ import { MovieToolbar } from "@/components/MovieToolbar";
 import { useFileImport } from "@/hooks/useFileImport";
 import { useMovieMatching } from "@/hooks/useMovieMatching";
 
-type SortKey = "tmdbId" | "csfdId";
+type SortKey = "orderNumber" | "tmdbId" | "csfdId";
 type SortDirection = "asc" | "desc";
 
 const STATUS_FILTER_OPTIONS: { value: StatusFilter; label: string }[] = [
@@ -91,7 +91,7 @@ export function MovieMatcherTable() {
   const [theme, setTheme] = useState<Theme>("dark");
   const [searchDraft, setSearchDraft] = useState("");
   const [searchQuery, setSearchQuery] = useState("");
-  const [sortKey, setSortKey] = useState<SortKey>("tmdbId");
+  const [sortKey, setSortKey] = useState<SortKey>("orderNumber");
   const [sortDirection, setSortDirection] = useState<SortDirection>("asc");
 
   const settingsRef = useRef<HTMLDivElement>(null);
@@ -180,8 +180,10 @@ export function MovieMatcherTable() {
 
   const displayRows = useMemo(() => {
     return [...filteredRows].sort((a, b) => {
-      const aVal = sortKey === "tmdbId" ? a.tmdbId : extractCsfdId(a.csfdLink);
-      const bVal = sortKey === "tmdbId" ? b.tmdbId : extractCsfdId(b.csfdLink);
+      let aVal: string, bVal: string;
+      if (sortKey === "orderNumber") { aVal = a.orderNumber; bVal = b.orderNumber; }
+      else if (sortKey === "tmdbId") { aVal = a.tmdbId; bVal = b.tmdbId; }
+      else { aVal = extractCsfdId(a.csfdLink); bVal = extractCsfdId(b.csfdLink); }
       const result = compareIds(aVal, bVal);
       return sortDirection === "asc" ? result : -result;
     });
@@ -276,9 +278,23 @@ export function MovieMatcherTable() {
             color: rows.length && !isMatching ? "var(--accent-contrast)" : "var(--surface)"
           }}
           type="button"
-          onClick={runMatching}
+          onClick={() => runMatching(false)}
         >
           Spustiť párovanie
+        </button>
+        <button
+          className="rounded-md border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed"
+          disabled={!rows.length || isMatching}
+          style={{
+            background: "var(--surface)",
+            borderColor: rows.length && !isMatching ? "var(--spruce)" : "var(--border)",
+            color: rows.length && !isMatching ? "var(--spruce)" : "var(--text-faint)"
+          }}
+          title="Spáruje iba riadky bez ČSFD linku"
+          type="button"
+          onClick={() => runMatching(true)}
+        >
+          Dopárovať
         </button>
         <button
           className="rounded-md border px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed"
@@ -355,7 +371,9 @@ export function MovieMatcherTable() {
           <table className="min-w-full divide-y text-sm" style={{ borderColor: "var(--border)" }}>
             <thead style={{ background: "var(--mist)" }}>
               <tr>
-                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>#</th>
+                <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
+                  <SortHeader activeKey={sortKey} direction={sortDirection} label="#" sortKey="orderNumber" onSort={toggleSort} />
+                </th>
                 <th className="px-4 py-3 text-left text-xs font-semibold uppercase tracking-wide" style={{ color: "var(--text-muted)" }}>
                   <SortHeader activeKey={sortKey} direction={sortDirection} label="TMDb ID" sortKey="tmdbId" onSort={toggleSort} />
                 </th>
