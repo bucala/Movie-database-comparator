@@ -3,7 +3,7 @@
 [![Next.js](https://img.shields.io/badge/Next.js-15-black?logo=next.js)](https://nextjs.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.7-blue?logo=typescript)](https://www.typescriptlang.org)
 [![Tailwind CSS](https://img.shields.io/badge/Tailwind-3.4-38bdf8?logo=tailwindcss)](https://tailwindcss.com)
-[![Version](https://img.shields.io/badge/verzia-0.4.0-brightgreen)](#changelog)
+[![Version](https://img.shields.io/badge/verzia-0.5.0-brightgreen)](#changelog)
 
 Webová aplikácia na párovanie TMDb exportu s ČSFD odkazmi a hodnoteniami. Nahraj CSV z Excelu, spusti automatické vyhľadávanie a získaj ČSFD linky aj % hodnotenia filmov v jednom exporte.
 
@@ -55,26 +55,48 @@ Používateľ potom zadá rovnaký token do interného token poľa v aplikácii.
 
 ```
 app/
-  api/search-csfd/route.ts   # Server API – vyhľadávanie + scraping hodnotenia
-  layout.tsx                  # Root layout s anti-flash theme skriptom
-  page.tsx                    # Hlavná stránka
+  api/search-csfd/route.ts    # POST {title, year, skipRating} → ČSFD odkaz, skóre, kandidáti, hodnotenie
+  api/csfd-rating/route.ts    # POST {url} → % hodnotenie filmu
+  layout.tsx, page.tsx, globals.css   # vizuál prevzatý z Filmy (MD3, Roboto, 6 skinov)
 components/
-  movie-matcher-table.tsx     # Hlavný UI komponent (tabuľka, toolbar)
+  MatcherApp.tsx              # hlavička, akčný rail, filtre, zoznam, toast
+  MovieTableRow.tsx           # karta filmu (odkaz, kandidáti, ČSFD % odznak)
+  SettingsPanel.tsx           # skiny, párovanie, token
+hooks/
+  useMovieMatching.ts         # párovanie s opakovaním pri 429/503 a auto-stopom
 lib/
-  csv.ts                      # CSV/JSON parsing a export
-  theme.ts                    # Dark/light mode logika
-  types.ts                    # TypeScript typy
+  csfd-fetch.ts               # HTTP na ČSFD + riešenie Anubis bot-ochrany
+  csfd-match.ts               # parsovanie výsledkov a skórovanie zhody
+  csfd-service.ts             # vyhľadávanie s fallback dotazmi + cache
+  csfd-url.ts                 # URL pomôcky (bez cheerio)
+  csv.ts                      # import CSV / JSON (aj data.json z Filmy), export
 ```
 
-## 📋 Formát CSV
+## 🛡️ ČSFD bot-ochrana
 
-Očakávaný formát vstupného CSV (bez hlavičky alebo s `Ignorovať prvý riadok`):
+ČSFD od decembra 2026 vracia namiesto stránok proof-of-work výzvu Anubis. Server ju rieši rovnako ako
+[Filmy](https://github.com/bucala/Filmy) (`api/csfd.js`): vyrieši SHA-256 PoW, uplatní ju a získanú
+auth cookie si pamätá, takže pri hromadnom párovaní sa výzva rieši iba raz na inštanciu.
 
-```
-#, TMDb ID, Rok, Názov, TMDb Link, ČSFD Link (voliteľné), Hodnotenie (voliteľné)
-```
+## 🔁 Spolupráca s Filmy
+
+1. Filmy → Nastavenia → **Export CSV** (alebo priamo `data.json`).
+2. Matcher → **Nahrať CSV** → **Spárovať**; riadky „Overiť“ / „Nenašlo sa“ dorieš výberom kandidáta.
+3. **Export CSV/JSON** → vo Filmy **Import z ČSFD matchera** (páruje podľa TMDb ID, potom podľa #).
 
 ## 📝 Changelog
+
+### v0.5.0 — 2026-12-14
+- 🛡️ Riešenie novej ČSFD bot-ochrany (Anubis proof-of-work) podľa Filmy, s pamätaním cookie
+- 🎯 Presnejšie párovanie: parsovanie `film-title-name`, originálne názvy, tolerancia roka ±1–2,
+  rozlíšenie pokračovaní (II vs III), členov (The/A), podtitulov, penalizácia seriálov a epizód,
+  fallback dotazy (názov → hlavný názov → názov + rok), priame presmerovanie na film
+- 🧩 Kandidáti pri nejasných / nenájdených filmoch — výber jedným klikom, stav „Overiť“
+- ⭐ Nový endpoint `/api/csfd-rating`, „Dopárovať“ dočíta aj chýbajúce hodnotenia
+- 🐞 Opravy: rate-limit 30/min blokoval bežné párovanie, HTTP chyby sa hlásili ako „Nenašlo sa“,
+  „Zastaviť“ mohlo spustiť dva behy naraz
+- 📥 Automatická detekcia hlavičky CSV, import `data.json` z Filmy, automatické ukladanie práce
+- 🎨 Nový vizuál podľa Filmy: MD3, Roboto, 6 skinov, hlavička s vyhľadávaním (`/`), akčný rail, ČSFD % odznaky
 
 ### v0.4.0 — 2026-05-31
 - ✨ Filter **Hodnotenie** — dropdown s rozsahmi: Všetky / Bez hodnotenia / ≥70% / 50–69% / <50%

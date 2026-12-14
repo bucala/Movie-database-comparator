@@ -1,48 +1,33 @@
-import type { MatchStatus } from "@/lib/types";
+import type { MovieRow } from "@/lib/types";
 
-const statusLabels: Record<MatchStatus, string> = {
+const statusLabels: Record<MovieRow["status"], string> = {
   idle: "Čaká",
-  loading: "Načítavam...",
+  loading: "Hľadám…",
   matched: "Spárované",
   not_found: "Nenašlo sa",
   error: "Chyba"
 };
 
-export function Stat({ label, value }: { label: string; value: number }) {
-  return (
-    <div className="rounded-md px-3 py-2" style={{ background: "var(--mist)" }}>
-      <div className="text-lg font-semibold tabular-nums" style={{ color: "var(--ink)" }}>{value}</div>
-      <div className="text-xs" style={{ color: "var(--text-muted)" }}>{label}</div>
-    </div>
-  );
-}
-
-export function StatusBadge({ status }: { status: MatchStatus }) {
-  const styles: Record<MatchStatus, { bg: string; color: string }> = {
-    matched: { bg: "var(--badge-success-bg)", color: "var(--badge-success-text)" },
-    not_found: { bg: "var(--badge-danger-bg)", color: "var(--badge-danger-text)" },
-    error: { bg: "var(--badge-warning-bg)", color: "var(--badge-warning-text)" },
-    loading: { bg: "var(--badge-info-bg)", color: "var(--badge-info-text)" },
-    idle: { bg: "var(--surface-2)", color: "var(--text-muted)" }
-  };
-  const s = styles[status];
-  return (
-    <span className="inline-flex rounded-full px-2.5 py-1 text-xs font-semibold" style={{ background: s.bg, color: s.color }}>
-      {statusLabels[status]}
-    </span>
-  );
-}
-
-export function RatingBadge({ rating }: { rating: string }) {
-  const num = parseInt(rating);
-  let bg = "var(--badge-danger-bg)", color = "var(--badge-danger-text)";
-  if (!isNaN(num)) {
-    if (num >= 70) { bg = "var(--badge-success-bg)"; color = "var(--badge-success-text)"; }
-    else if (num >= 50) { bg = "var(--badge-warning-bg)"; color = "var(--badge-warning-text)"; }
+export function StatusChip({ row }: { row: Pick<MovieRow, "status" | "needsReview"> }) {
+  if (row.status === "matched" && row.needsReview) {
+    return <span className="st st-review">Overiť</span>;
   }
+  return <span className={`st st-${row.status}`}>{statusLabels[row.status]}</span>;
+}
+
+export function pctClass(rating: string): string {
+  const n = parseInt(rating, 10);
+  if (Number.isNaN(n)) return "pct-none";
+  return n >= 70 ? "pct-g" : n >= 50 ? "pct-a" : "pct-b";
+}
+
+/** ČSFD % odznak — rovnaký ako karta filmu vo Filmy. */
+export function PctBadge({ rating, onClick, title }: { rating: string; onClick?: () => void; title?: string }) {
+  const n = parseInt(rating, 10);
   return (
-    <span className="inline-flex items-center rounded-full px-2.5 py-1 text-xs font-bold tabular-nums" style={{ background: bg, color }}>
-      {rating}
-    </span>
+    <button className={`pct-badge ${pctClass(rating)}`} title={title} type="button" onClick={onClick}>
+      <span className="pct-badge-lbl">ČSFD</span>
+      <span className="pct-badge-val">{Number.isNaN(n) ? "—" : `${n}%`}</span>
+    </button>
   );
 }

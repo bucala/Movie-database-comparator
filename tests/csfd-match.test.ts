@@ -3,11 +3,17 @@ import { describe, it } from "node:test";
 import {
   AUTO_MATCH_THRESHOLD,
   buildCsfdSearchUrl,
+  buildSearchQueries,
   extractCandidates,
+  extractFilmPageCandidate,
+  extractRating,
   isAmbiguousCandidates,
+  isValidCsfdFilmUrl,
+  mergeCandidates,
   normalizeCsfdUrl,
   normalizeText,
-  scoreCandidate
+  scoreCandidate,
+  titleSimilarity
 } from "../lib/csfd-match.ts";
 
 describe("csfd matcher", () => {
@@ -169,5 +175,111 @@ describe("csfd matcher", () => {
   it("AUTO_MATCH_THRESHOLD is a positive number", () => {
     assert.ok(typeof AUTO_MATCH_THRESHOLD === "number");
     assert.ok(AUTO_MATCH_THRESHOLD > 0);
+  });
+});
+
+describe("csfd matching v2", () => {
+  const searchHtml = `
+    <section class="box main-movies"><header><h2>Filmy</h2></header>
+      <article class="article article-poster-50">
+        <a href="/film/9499-matrix/" class="film-poster"><img alt="Matrix"></a>
+        <h3 class="film-title-norating">
+          <a href="/film/9499-matrix/" class="film-title-name">Matrix</a>
+          <span class="film-title-info"><span class="info">(1999)</span></span>
+        </h3>
+        <p class="search-name">(The Matrix)</p>
+      </article>
+      <article class="article article-poster-50">
+        <h3><a href="/film/9497-matrix-reloaded/" class="film-title-name">Matrix Reloaded</a>
+        <span class="film-title-info"><span class="info">(2003)</span></span></h3>
+      </article>
+      <article class="article article-poster-50">
+        <h3><a href="/film/123-matrix/" class="film-title-name">Matrix</a>
+        <span class="film-title-info"><span class="info">(1993)</span> <span class="info">(seriál)</span></span></h3>
+      </article>
+      <article class="article">
+        <h3><a href="/film/123-matrix/456-epizoda-1/" class="film-title-name">Epizoda 1</a>
+        <span class="film-title-info"><span class="info">(1993)</span> <span class="info">(epizoda)</span></span></h3>
+      </article>
+    </section>`;
+
+  it("prefers film-title-name anchors, years from .info and skips episodes", () => {
+    const candidates = extractCandidates(searchHtml, "Matrix", "1999");
+    assert.equal(candidates[0].url, "https://www.csfd.cz/film/9499-matrix/");
+    assert.equal(candidates[0].year, "1999");
+    assert.equal(candidates[0].score, 100);
+    assert.ok(!candidates.some((c) => c.url.includes("456")));
+    const series = candidates.find((c) => c.url.includes("123-matrix"));
+    assert.equal(series?.kind, "series");
+    assert.ok(series && series.score < candidates[0].score);
+  });
+
+  it("matches via original (alternative) title", () => {
+    const candidates = extractCandidates(searchHtml, "The Matrix", "1999");
+    assert.equal(candidates[0].url, "https://www.csfd.cz/film/9499-matrix/");
+    assert.ok(candidates[0].score >= AUTO_MATCH_THRESHOLD);
+  });
+
+  it("tolerates TMDb/ČSFD year off by one", () => {
+    const off = scoreCandidate("Potopa", "2024", "Potopa", "2025");
+    const far = scoreCandidate("Potopa", "2010", "Potopa", "2025");
+    assert.ok(off >= AUTO_MATCH_THRESHOLD);
+    assert.ok(far < AUTO_MATCH_THRESHOLD);
+  });
+
+  it("distinguishes sequels and roman numerals", () => {
+    assert.equal(titleSimilarity("Rocky II", "Rocky 2"), 1);
+    assert.ok(titleSimilarity("Rocky III", "Rocky II") < 0.75);
+    assert.ok(titleSimilarity("Vetřelec 3", "Vetřelec") < 0.75);
+  });
+
+  it("handles articles, diacritics, ampersands and subtitles", () => {
+    assert.equal(titleSimilarity("Pán prstenů", "Pan prstenu"), 1);
+    assert.equal(titleSimilarity("The Batman", "Batman"), 1);
+    assert.equal(titleSimilarity("Rychle & zběsile", "Rychle and zběsile"), 1);
+    assert.ok(titleSimilarity("Duna: Část druhá", "Duna") >= 0.8);
+    assert.ok(titleSimilarity("Spider-Man", "Spiderman") > 0.95);
+  });
+
+  it("builds fallback search queries", () => {
+    assert.deepEqual(buildSearchQueries("Duna: Část druhá", "2024"), [
+      "Duna: Část druhá",
+      "Duna",
+      "Duna: Část druhá 2024"
+    ]);
+    assert.deepEqual(buildSearchQueries("Matrix", ""), ["Matrix"]);
+  });
+
+  it("parses a direct film page (search redirect)", () => {
+    const html = `<div class="film-header-name"><h1>Počátek</h1></div>
+      <ul class="film-names"><li><img alt="USA"> Inception</li></ul>
+      <div class="origin">USA, Velká Británie, 2010, 148 min</div>
+      <div class="film-rating-average">87%</div>`;
+    const c = extractFilmPageCandidate(html, "https://www.csfd.cz/film/277770-pocatek/prehled/", "Inception", "2010");
+    assert.ok(c);
+    assert.equal(c.url, "https://www.csfd.cz/film/277770-pocatek/");
+    assert.equal(c.year, "2010");
+    assert.equal(c.score, 100);
+    assert.equal(extractRating(html), "87%");
+  });
+
+  it("extracts rating and returns null when missing", () => {
+    assert.equal(extractRating('<div class="film-rating-average average-big"> 64% </div>'), "64%");
+    assert.equal(extractRating('<div class="film-rating-average">?</div>'), null);
+  });
+
+  it("merges candidates across queries keeping the best score", () => {
+    const merged = mergeCandidates(
+      [{ title: "A", year: null, url: "u1", score: 50 }],
+      [{ title: "A", year: "2000", url: "u1", score: 80 }, { title: "B", year: null, url: "u2", score: 60 }]
+    );
+    assert.deepEqual(merged.map((c) => [c.url, c.score]), [["u1", 80], ["u2", 60]]);
+  });
+
+  it("validates ČSFD film URLs", () => {
+    assert.equal(isValidCsfdFilmUrl("https://www.csfd.cz/film/9499-matrix/prehled/"), true);
+    assert.equal(isValidCsfdFilmUrl("https://www.csfd.sk/film/9499-matrix/"), true);
+    assert.equal(isValidCsfdFilmUrl("https://evil.com/film/1/"), false);
+    assert.equal(isValidCsfdFilmUrl("matrix"), false);
   });
 });
