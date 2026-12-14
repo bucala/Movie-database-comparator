@@ -2,90 +2,332 @@
 @tailwind components;
 @tailwind utilities;
 
-/* ── Default Filmy theme (matched to MFD) ── */
-:root,
-[data-theme="dark"] {
-  color-scheme: dark;
-  --bg: #0a0a0f;
-  --surface: #181820;
-  --surface-2: #1e1e2a;
-  --border: #2a2a3a;
-  --text: #e8e8f0;
-  --text-muted: #9090a8;
-  --text-faint: #55556a;
-  --ink: #e8e8f0;
-  --spruce: #d4a943;
-  --spruce-hover: #f0c060;
-  --accent-contrast: #0a0a0f;
-  --ember: #e06060;
-  --mist: #14141e;
-  --shadow: 0 16px 48px rgba(0, 0, 0, 0.5);
-  --badge-success-bg: rgba(34, 170, 80, 0.15);
-  --badge-success-text: #60d080;
-  --badge-danger-bg: rgba(220, 60, 60, 0.12);
-  --badge-danger-text: #e06060;
-  --badge-warning-bg: rgba(212, 169, 67, 0.15);
-  --badge-warning-text: #d4a943;
-  --badge-info-bg: rgba(80, 140, 220, 0.12);
-  --badge-info-text: #6090d0;
+/* ══════════════════════════════════════════════════════════════════
+   Vizuál prevzatý z Filmy (bucala/Filmy · style.css)
+   Material 3 · Roboto · 6 skinov cez data-skin na <html>
+   ══════════════════════════════════════════════════════════════════ */
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    transition-duration: .001ms !important;
+    animation-duration: .001ms !important;
+    animation-iteration-count: 1 !important;
+  }
 }
 
-/* ── Light mode ── */
-[data-theme="light"] {
-  color-scheme: light;
-  --bg: #faf7ed;
-  --surface: #ffffff;
-  --surface-2: #f5f0dc;
-  --border: #c8b860;
-  --text: #161616;
-  --text-muted: #3f3f46;
-  --text-faint: #71717a;
-  --ink: #161616;
-  --spruce: #a08030;
-  --spruce-hover: #806020;
-  --accent-contrast: #ffffff;
-  --ember: #b42318;
-  --mist: #f0ead0;
-  --shadow: 0 12px 36px rgba(22, 22, 22, 0.12);
-  --badge-success-bg: #d1fae5;
-  --badge-success-text: #065f46;
-  --badge-danger-bg: #fee2e2;
-  --badge-danger-text: #991b1b;
-  --badge-warning-bg: #fef3c7;
-  --badge-warning-text: #92400e;
-  --badge-info-bg: #e0f2fe;
-  --badge-info-text: #0c4a6e;
+:root {
+  --font: var(--font-roboto), 'Roboto', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --r-xs: 8px; --r-sm: 12px; --r-md: 16px; --r-lg: 20px; --r-xl: 28px; --r-full: 999px;
+  --el1: 0 1px 2px rgba(0,0,0,.30), 0 1px 3px 1px rgba(0,0,0,.15);
+  --el2: 0 1px 2px rgba(0,0,0,.30), 0 2px 6px 2px rgba(0,0,0,.15);
+  --el3: 0 4px 8px 3px rgba(0,0,0,.15), 0 1px 3px rgba(0,0,0,.30);
+  --rail-w: 108px;
+  --ok: #22cc60; --ok-bg: rgba(34,170,80,.15); --ok-bd: rgba(34,170,80,.28);
+  --err: #e06060; --err-bg: rgba(220,60,60,.12); --err-bd: rgba(220,60,60,.25);
+  --warn: #e0a030; --warn-bg: rgba(224,160,48,.13); --warn-bd: rgba(224,160,48,.3);
+  --info: #4a9eff; --info-bg: rgba(74,158,255,.1); --info-bd: rgba(74,158,255,.25);
 }
 
-* {
-  box-sizing: border-box;
+/* DARK — neutrálny MD3 tmavý, zlatý akcent (predvolený) */
+:root, [data-skin="dark"] {
+  --gold:#d4a943;--gold2:#f0c060;--gold-rgb:212,169,67;
+  --primary:var(--gold);--on-primary:#2a2100;
+  --primary-container:#54430a;--on-primary-container:#f6df9f;
+  --surface:#131316;--surface-1:#1b1b1f;--surface-2:#201f25;--surface-3:#26262d;--surface-4:#2f2e37;
+  --on-surface:#e7e2ea;--on-surface-variant:#c9c4cf;--outline:#948f9a;--outline-variant:#46464f;
+  --border2:#5c5865;
+}
+/* SLATE — chladný tmavý, modrý akcent */
+[data-skin="slate"] {
+  --gold:#5aabff;--gold2:#88ccff;--gold-rgb:90,171,255;
+  --primary:var(--gold);--on-primary:#00325a;
+  --primary-container:#124a78;--on-primary-container:#cfe6ff;
+  --surface:#0e131a;--surface-1:#151c26;--surface-2:#1a222e;--surface-3:#202a38;--surface-4:#273343;
+  --on-surface:#dce6f2;--on-surface-variant:#bcc7d6;--outline:#8592a3;--outline-variant:#2c3947;
+  --border2:#3a4a5c;
+}
+/* CRIMSON — teplý tmavý, červený akcent */
+[data-skin="crimson"] {
+  --gold:#e85555;--gold2:#ff8080;--gold-rgb:232,85,85;
+  --primary:var(--gold);--on-primary:#5a1414;
+  --primary-container:#7a2626;--on-primary-container:#ffdada;
+  --surface:#150e0e;--surface-1:#1e1414;--surface-2:#241818;--surface-3:#2c1e1e;--surface-4:#352626;
+  --on-surface:#f2e0e0;--on-surface-variant:#d8c2c2;--outline:#a68888;--outline-variant:#4a2c2c;
+  --border2:#5c3838;
+}
+/* FOREST — tmavozelený, limetkový akcent */
+[data-skin="forest"] {
+  --gold:#6ac840;--gold2:#98f060;--gold-rgb:106,200,64;
+  --primary:var(--gold);--on-primary:#14320a;
+  --primary-container:#2a5018;--on-primary-container:#d6ffc4;
+  --surface:#0d130c;--surface-1:#141c12;--surface-2:#192217;--surface-3:#1f2a1c;--surface-4:#273424;
+  --on-surface:#e0f0d8;--on-surface-variant:#c2d6b8;--outline:#88a67e;--outline-variant:#2c4026;
+  --border2:#385230;
+}
+/* LINEN — teplý svetlý, hnedý akcent */
+[data-skin="linen"] {
+  --gold:#7a5c18;--gold2:#a07a28;--gold-rgb:122,92,24;
+  --primary:var(--gold);--on-primary:#ffffff;
+  --primary-container:#f0e0b8;--on-primary-container:#3a2c08;
+  --surface:#f7f2e8;--surface-1:#f1ebde;--surface-2:#ece4d4;--surface-3:#e5dcc8;--surface-4:#ded3bb;
+  --on-surface:#1e1a12;--on-surface-variant:#4c4636;--outline:#68604e;--outline-variant:#d0c7b2;
+  --border2:#c0b69c;
+  --ok:#17723a;--err:#a32525;--warn:#8a5a00;--info:#1a5fb4;
+}
+/* PAPER — chladný svetlý, námornícky akcent */
+[data-skin="paper"] {
+  --gold:#1a4e7c;--gold2:#2a70b0;--gold-rgb:26,78,124;
+  --primary:var(--gold);--on-primary:#ffffff;
+  --primary-container:#cfe0f0;--on-primary-container:#082238;
+  --surface:#f4f7fb;--surface-1:#eaf0f7;--surface-2:#e2eaf3;--surface-3:#d8e2ee;--surface-4:#cdd9e8;
+  --on-surface:#0c1a28;--on-surface-variant:#3a4c5e;--outline:#53667a;--outline-variant:#c2d0de;
+  --border2:#aebfce;
+  --ok:#17723a;--err:#a32525;--warn:#8a5a00;--info:#1a5fb4;
 }
 
-html {
-  transition: background-color 0.2s ease, color 0.2s ease;
+/* Legacy aliasy (rovnaké ako vo Filmy) */
+:root, [data-skin] {
+  --bg:var(--surface);--card:var(--surface-2);--card2:var(--surface-3);
+  --text:var(--on-surface);--text2:var(--on-surface-variant);--text3:var(--outline);
+  --border:var(--outline-variant);
+  --hdr-bg:var(--surface-1);
 }
 
-body {
-  margin: 0;
-  background-color: var(--bg);
-  color: var(--text);
-  font-family: inherit;
+*, *::before, *::after { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { background: var(--bg); color: var(--text); font-family: var(--font); }
+body { margin: 0; min-height: 100vh; }
+button, input, select, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: not-allowed; }
+:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+::selection { background: rgba(var(--gold-rgb), .3); }
+.tnum { font-variant-numeric: tabular-nums; }
+
+/* ── HEADER ─────────────────────────────────────────────────────── */
+.hdr { position: sticky; top: 0; z-index: 100; background: var(--hdr-bg); border-bottom: 1px solid var(--border); }
+.hdr-row1 { display: flex; align-items: center; gap: 12px; padding: 12px 16px; }
+.logo { display: flex; align-items: center; gap: 10px; flex-shrink: 0; line-height: 1; }
+.logo-mark { display: flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 12px; background: rgba(var(--gold-rgb), .12); color: var(--primary); }
+.logo-s { display: block; font-size: 8px; font-weight: 700; letter-spacing: 2px; color: var(--gold); text-transform: uppercase; opacity: .85; }
+.logo-t { display: block; font-size: 16px; font-weight: 600; letter-spacing: -.2px; color: var(--text); margin-top: 3px; white-space: nowrap; }
+
+.srch-box { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 14px;
+  background: var(--card2); border: 1.5px solid var(--border2); border-radius: 14px; transition: border-color .2s, background .2s; }
+.srch-box:focus-within { border-color: var(--gold); background: var(--card); }
+.srch-ic { color: var(--text3); display: flex; flex-shrink: 0; }
+.srch-box:focus-within .srch-ic { color: var(--primary); }
+.srch-inp { flex: 1; min-width: 0; background: none; border: none; outline: none; color: var(--text); font-size: 14px; padding: 12px 0; }
+.srch-inp::placeholder { color: var(--text3); font-size: 13px; }
+.srch-inp::-webkit-search-cancel-button { display: none; }
+.srch-count { font-size: 11px; color: var(--text3); white-space: nowrap; }
+.srch-shortcut { font-size: 12px; color: var(--text3); border: 1px solid var(--border2); border-radius: 6px; padding: 3px 7px; line-height: 1; }
+.srch-box:focus-within .srch-shortcut { display: none; }
+.srch-clr { display: flex; align-items: center; justify-content: center; width: 32px; height: 32px; border-radius: 8px; border: none; background: none; color: var(--text3); }
+.srch-clr:hover { background: var(--surface-4); color: var(--text2); }
+
+.hdr-btn { width: 44px; height: 44px; border-radius: 14px; border: none; display: flex; align-items: center; justify-content: center; flex-shrink: 0; transition: transform .15s, box-shadow .2s; }
+.hdr-btn-sett { background: linear-gradient(135deg, var(--gold) 0%, var(--gold2) 100%); color: var(--on-primary); box-shadow: 0 2px 12px rgba(var(--gold-rgb), .35); }
+.hdr-btn-sett:hover { box-shadow: 0 4px 18px rgba(var(--gold-rgb), .5); }
+.hdr-btn-sett:active { transform: scale(.95); }
+
+/* Stavový pás pod hlavičkou (ako „✓ Načítané · 1779 filmov“ vo Filmy) */
+.strip { display: flex; align-items: center; gap: 10px; padding: 0 16px; height: 30px; border-top: 1px solid var(--border); font-size: 11px; color: var(--text3); white-space: nowrap; overflow: hidden; }
+.strip b { color: var(--text2); font-weight: 500; }
+.strip-ok { color: var(--primary); }
+.strip-line { position: relative; flex: 1; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; min-width: 40px; }
+.strip-fill { position: absolute; inset: 0 auto 0 0; background: linear-gradient(90deg, var(--gold), var(--gold2)); border-radius: 2px; transition: width .4s; }
+.strip-line.idle .strip-fill { width: 100% !important; opacity: .9; }
+.strip-pct { color: var(--primary); font-weight: 700; }
+
+/* ── NAV RAIL (akcie) ───────────────────────────────────────────── */
+.rail { display: flex; gap: 4px; padding: 8px 12px; overflow-x: auto; scrollbar-width: none; background: var(--surface-1); border-bottom: 1px solid var(--border); }
+.rail::-webkit-scrollbar { display: none; }
+.rail-act { position: relative; display: flex; align-items: center; justify-content: center; gap: 7px; flex-shrink: 0;
+  height: 40px; padding: 0 12px; border-radius: 12px; border: 1px solid transparent; background: transparent; color: var(--text2);
+  font-size: 12px; font-weight: 500; transition: background .15s, border-color .15s, color .15s; }
+.rail-act svg { flex-shrink: 0; }
+.rail-act:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); background: rgba(var(--gold-rgb), .07); }
+.rail-act.primary { background: rgba(var(--gold-rgb), .14); border-color: rgba(var(--gold-rgb), .25); color: var(--primary); }
+.rail-act.danger:hover:not(:disabled) { border-color: var(--err); color: var(--err); background: var(--err-bg); }
+.rail-act:disabled { opacity: .38; }
+.rail-sep { flex-shrink: 0; width: 1px; margin: 6px 4px; background: var(--border); }
+.rail input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+@media (min-width: 1000px) {
+  .rail { position: fixed; left: 0; top: var(--appbar-h, 99px); bottom: 0; width: var(--rail-w); z-index: 45;
+    flex-direction: column; align-items: center; padding: 12px 8px; overflow-y: auto; overflow-x: hidden;
+    border-bottom: 0; border-right: 1px solid var(--border); }
+  .rail-act { width: 88px; min-height: 60px; height: auto; flex-direction: column; gap: 6px; padding: 9px 4px; border-radius: 14px; font-size: 10px; line-height: 1.2; text-align: center; }
+  .rail-act svg { width: 20px; height: 20px; }
+  .rail-sep { width: 56px; height: 1px; margin: 6px 0; }
 }
 
-button,
-input,
-select,
-textarea {
-  font: inherit;
-}
+/* ── MAIN ───────────────────────────────────────────────────────── */
+.main { padding: 16px 16px 48px; }
+@media (min-width: 1000px) { .main { padding: 20px 24px 56px calc(var(--rail-w) + 24px); } }
 
-/* Transition pre smooth dark mode */
-*, *::before, *::after {
-  transition-property: background-color, border-color, color;
-  transition-duration: 0.15s;
-  transition-timing-function: ease;
+.ctrl-row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-bottom: 14px; }
+.ctrl-right { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-left: auto; }
+.fchip { display: inline-flex; align-items: center; gap: 8px; min-height: 36px; padding: 0 12px; border-radius: 10px;
+  background: var(--surface-1); border: 1px solid var(--outline-variant); color: var(--text2); font-size: 12px; font-weight: 500; transition: all .15s; }
+.fchip b { font-weight: 700; color: var(--text); font-variant-numeric: tabular-nums; }
+.fchip:hover { border-color: var(--outline); }
+.fchip.active { background: rgba(var(--gold-rgb), .14); border-color: rgba(var(--gold-rgb), .4); color: var(--primary); }
+.fchip.active b { color: var(--primary); }
+.fchip .dot { width: 8px; height: 8px; border-radius: 50%; flex-shrink: 0; }
+
+.sort-sel { height: 40px; min-width: 98px; border-radius: 12px; font-size: 12px; padding: 0 30px 0 12px; background: var(--card2); color: var(--text);
+  border: 1px solid var(--border2); outline: none; appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--text3) 50%), linear-gradient(135deg, var(--text3) 50%, transparent 50%);
+  background-position: calc(100% - 16px) 17px, calc(100% - 11px) 17px; background-size: 5px 5px; background-repeat: no-repeat; }
+.sort-sel:focus { border-color: var(--gold); }
+.ctrl-btn { display: inline-flex; align-items: center; justify-content: center; gap: 7px; height: 40px; min-width: 40px; padding: 0 12px;
+  border-radius: 12px; background: var(--card2); color: var(--text2); border: 1px solid var(--border2); font-size: 12px; font-weight: 500; transition: border-color .15s, color .15s; }
+.ctrl-btn:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); }
+.ctrl-label { font-size: 12px; color: var(--text3); }
+
+/* ── ZOZNAM FILMOV (Filmy list view) ────────────────────────────── */
+.mlist { display: flex; flex-direction: column; gap: 6px; }
+.mrow { display: grid; grid-template-columns: 30px minmax(0, 1fr); gap: 10px 14px; align-items: start;
+  padding: 12px 14px; background: var(--card); border: 1px solid var(--border); border-radius: var(--r-md); transition: border-color .15s, background .15s; }
+.mrow:hover { border-color: var(--border2); }
+.mrow.is-loading { border-color: rgba(var(--gold-rgb), .5); background: rgba(var(--gold-rgb), .04); }
+.mrow.is-review { box-shadow: inset 3px 0 0 var(--warn); }
+.mrow-csfd, .mrow-side { grid-column: 2; }
+@media (min-width: 760px) {
+  .mrow { grid-template-columns: 54px minmax(180px, 1fr) minmax(260px, 1.25fr) auto; align-items: center; }
+  .mrow-csfd, .mrow-side { grid-column: auto; }
 }
-/* Vynechaj transition pre animácie */
-[data-no-transition] * {
-  transition: none !important;
-}
+.lnum { text-align: right; font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; padding-top: 2px; }
+.ltitle { font-size: 16px; font-weight: 600; letter-spacing: .1px; color: var(--text); line-height: 1.25; overflow-wrap: anywhere; }
+.lmeta { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 4px; font-size: 12px; color: var(--text3); font-variant-numeric: tabular-nums; }
+.lmeta a { color: var(--text2); text-decoration: none; }
+.lmeta a:hover { color: var(--primary); text-decoration: underline; }
+.lmsg { margin-top: 6px; font-size: 11.5px; color: var(--text2); line-height: 1.45; }
+.lmsg.err { color: var(--err); }
+
+.admin-inp { width: 100%; height: 40px; padding: 0 12px; background: var(--card2); border: 1px solid var(--border2); border-radius: 10px;
+  color: var(--text); font-size: 13px; outline: none; transition: border-color .15s; }
+.admin-inp:focus { border-color: var(--gold); }
+.admin-inp.invalid { border-color: var(--err); }
+.admin-inp::placeholder { color: var(--text3); }
+
+.cands { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 7px; }
+.cand { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 4px 8px; border-radius: 8px; font-size: 11px;
+  background: var(--surface-3); border: 1px solid var(--outline-variant); color: var(--text2); text-align: left; transition: border-color .15s, color .15s; }
+.cand:hover { border-color: var(--gold); color: var(--text); }
+.cand.current { border-color: rgba(var(--gold-rgb), .5); color: var(--primary); background: rgba(var(--gold-rgb), .1); }
+.cand-t { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 220px; }
+.cand-s { font-size: 9.5px; font-weight: 700; color: var(--text3); font-variant-numeric: tabular-nums; }
+.cand-k { font-size: 9px; text-transform: uppercase; letter-spacing: .4px; color: var(--warn); }
+.cands-lbl { font-size: 10px; color: var(--text3); align-self: center; margin-right: 2px; }
+
+.mrow-side { display: flex; align-items: center; gap: 8px; justify-content: flex-end; }
+
+/* ČSFD % odznak — identický s Filmy (.pct-badge) */
+.pct-badge { display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 48px; padding: 4px 8px; border-radius: 8px; border: none; color: #fff; flex-shrink: 0; }
+.pct-badge-lbl { font-size: 8px; line-height: 1; opacity: .8; letter-spacing: .3px; }
+.pct-badge-val { font-size: 16px; line-height: 1; font-weight: 700; font-variant-numeric: tabular-nums; }
+.pct-g { background: #176438; } .pct-a { background: #766010; } .pct-b { background: #8a3030; }
+.pct-none { background: transparent; border: 1px dashed var(--border2); color: var(--text3); }
+.pct-badge:hover { filter: brightness(1.12); }
+.pct-edit { width: 56px; height: 40px; text-align: center; font-weight: 700; font-size: 15px; background: var(--card2); color: var(--text);
+  border: 1.5px solid var(--gold); border-radius: 8px; outline: none; }
+
+.icon-btn { display: inline-flex; align-items: center; justify-content: center; width: 38px; height: 38px; border-radius: 10px; flex-shrink: 0;
+  background: var(--card2); border: 1px solid var(--border2); color: var(--text2); text-decoration: none; transition: border-color .15s, color .15s; }
+.icon-btn:hover:not(:disabled):not([aria-disabled=true]) { border-color: var(--gold); color: var(--gold); }
+.icon-btn:disabled, .icon-btn[aria-disabled=true] { opacity: .35; pointer-events: none; }
+.icon-btn.spin svg { animation: spin 1s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+
+/* Stavové čipy */
+.st { display: inline-flex; align-items: center; gap: 5px; padding: 2px 8px; border-radius: 6px; font-size: 10.5px; font-weight: 600; border: 1px solid; letter-spacing: .2px; }
+.st-matched { color: var(--ok); background: var(--ok-bg); border-color: var(--ok-bd); }
+.st-not_found { color: var(--err); background: var(--err-bg); border-color: var(--err-bd); }
+.st-error { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-bd); }
+.st-loading { color: var(--info); background: var(--info-bg); border-color: var(--info-bd); }
+.st-idle { color: var(--text3); background: var(--surface-3); border-color: var(--outline-variant); }
+.st-review { color: var(--warn); background: var(--warn-bg); border-color: var(--warn-bd); }
+.st-loading::before { content: ""; width: 6px; height: 6px; border-radius: 50%; background: currentColor; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: .25; } }
+
+/* Prázdny stav (Filmy .estate) */
+.estate { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 72px 20px; }
+.estate-ic { display: flex; align-items: center; justify-content: center; width: 80px; height: 80px; border-radius: 24px; background: var(--surface-3); color: var(--primary); }
+.estate-t { font-size: 24px; font-weight: 600; letter-spacing: -.3px; color: var(--text); }
+.estate-s { max-width: 440px; font-size: 14px; line-height: 1.6; color: var(--text2); }
+.estate-s code { font-size: 12px; background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
+.estate-row { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; margin-top: 4px; }
+
+.admin-btn { position: relative; display: inline-flex; align-items: center; justify-content: center; gap: 8px; height: 44px; padding: 0 18px; border-radius: 10px;
+  border: none; background: var(--gold); color: var(--on-primary); font-size: 14px; font-weight: 600; letter-spacing: .3px; transition: opacity .15s, filter .15s; }
+.admin-btn:hover:not(:disabled) { filter: brightness(1.08); }
+.admin-btn:disabled { opacity: .4; }
+.admin-btn.sec { background: var(--card2); color: var(--text); border: 1px solid var(--border2); }
+.admin-btn.sec:hover:not(:disabled) { border-color: var(--gold); color: var(--gold); filter: none; }
+.admin-btn input[type=file] { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+
+.list-more { display: flex; justify-content: center; padding: 14px 0 0; }
+
+/* ── NASTAVENIA (Filmy .sett-panel) ─────────────────────────────── */
+.sett-ov { position: fixed; inset: 0; z-index: 500; background: var(--bg); overflow-y: auto; overscroll-behavior: contain; }
+.sett-inner { max-width: 820px; margin: 0 auto; padding: 0 16px 48px; }
+.sett-title { position: sticky; top: 0; z-index: 2; display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  padding: 16px 0 12px; background: var(--bg); border-bottom: 1px solid var(--border); font-size: 16px; font-weight: 700; color: var(--gold); }
+.sett-title span { display: flex; align-items: center; gap: 8px; }
+.admin-close { background: none; border: 1px solid var(--border2); color: var(--text2); border-radius: 8px; padding: 8px 16px; font-size: 13px; }
+.admin-close:hover { border-color: var(--gold); color: var(--gold); }
+.sett-sec { display: flex; align-items: center; gap: 6px; margin: 24px 0 10px; padding: 0 4px 6px; border-bottom: 1px solid var(--border2); font-size: 15px; font-weight: 700; color: var(--gold); }
+.sett-grp { background: var(--surface-1); border: 1px solid var(--outline-variant); border-radius: 16px; padding: 6px 16px; }
+.sett-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; min-height: 56px; padding: 8px 0; }
+.sett-row + .sett-row { border-top: 1px solid var(--outline-variant); }
+.sett-row-t { font-size: 14px; color: var(--text); }
+.sett-row-h { font-size: 12px; color: var(--text3); margin-top: 3px; line-height: 1.5; }
+.sett-key-st { font-size: 11px; color: var(--text3); }
+.sett-key-st.ok { color: var(--ok); }
+
+/* MD3 switch */
+.sw { position: relative; width: 52px; height: 32px; flex-shrink: 0; }
+.sw input { position: absolute; inset: 0; opacity: 0; margin: 0; cursor: pointer; z-index: 1; }
+.sw-track { position: absolute; inset: 0; border-radius: 16px; background: var(--surface-4); border: 2px solid var(--outline); transition: background .15s, border-color .15s; }
+.sw-thumb { position: absolute; top: 8px; left: 8px; width: 16px; height: 16px; border-radius: 50%; background: var(--outline); transition: all .15s; }
+.sw input:checked ~ .sw-track { background: var(--primary); border-color: var(--primary); }
+.sw input:checked ~ .sw-thumb { top: 4px; left: 24px; width: 24px; height: 24px; background: var(--on-primary); }
+.sw input:focus-visible ~ .sw-track { outline: 2px solid var(--primary); outline-offset: 2px; }
+
+.range { width: 100%; accent-color: var(--primary); }
+.range-scale { display: flex; justify-content: space-between; font-size: 11px; color: var(--text3); margin-top: 2px; }
+.link-btn { background: none; border: none; padding: 0; color: var(--text2); font-size: 11px; text-decoration: underline; text-underline-offset: 2px; }
+.link-btn:hover { color: var(--primary); }
+
+/* Skin výber — Filmy .skin-chip */
+.skin-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; padding: 10px 0; }
+@media (max-width: 480px) { .skin-grid { grid-template-columns: 1fr; } }
+.skin-chip { position: relative; display: flex; align-items: center; gap: 12px; padding: 12px 14px; width: 100%; text-align: left;
+  background: var(--surface-1); border: 1.5px solid var(--outline-variant); border-radius: var(--r-lg); overflow: hidden; transition: border-color .15s, background .15s; }
+.skin-chip::before { content: ""; position: absolute; inset: 0; background: var(--primary); opacity: 0; transition: opacity .15s; pointer-events: none; }
+.skin-chip:hover::before { opacity: .06; }
+.skin-chip:hover { border-color: var(--outline); }
+.skin-chip.active { border-color: var(--primary); background: var(--surface-2); }
+.skin-chip.active::before { opacity: .1; }
+.skin-prev { display: flex; flex-shrink: 0; width: 38px; height: 38px; border-radius: var(--r-full); overflow: hidden; box-shadow: 0 0 0 1px var(--outline-variant), var(--el1); }
+.skin-prev span { flex: 1; height: 100%; }
+.skin-prev span:last-child { flex: 1.15; }
+.skin-info { min-width: 0; flex: 1; display: flex; flex-direction: column; gap: 2px; }
+.skin-name { display: flex; align-items: center; gap: 7px; font-size: 14px; font-weight: 600; color: var(--on-surface); }
+.skin-mode { font-size: 8px; font-weight: 700; letter-spacing: .5px; text-transform: uppercase; color: var(--on-primary-container); background: var(--primary-container); border-radius: var(--r-full); padding: 2px 7px; line-height: 1; }
+.skin-desc { font-size: 11px; color: var(--on-surface-variant); }
+.skin-check { position: absolute; top: 8px; right: 8px; width: 20px; height: 20px; border-radius: var(--r-full); display: flex; align-items: center; justify-content: center;
+  opacity: 0; transform: scale(.6); background: var(--primary); transition: opacity .15s, transform .15s; }
+.skin-check::after { content: ""; width: 5px; height: 9px; margin-top: -2px; border: solid var(--on-primary); border-width: 0 2px 2px 0; transform: rotate(45deg); }
+.skin-chip.active .skin-check { opacity: 1; transform: scale(1); }
+
+/* ── TOAST ──────────────────────────────────────────────────────── */
+.toast { position: fixed; bottom: 28px; left: 50%; z-index: 2000; transform: translateX(-50%) translateY(10px);
+  max-width: calc(100vw - 32px); padding: 10px 18px; border-radius: 12px; background: var(--card); border: 1px solid var(--border2);
+  color: var(--text); font-size: 13px; text-align: center; box-shadow: var(--el3); opacity: 0; pointer-events: none; transition: opacity .2s, transform .2s; }
+.toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+.toast.err { border-color: var(--err-bd); color: var(--err); }
+
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }

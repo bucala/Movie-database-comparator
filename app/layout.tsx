@@ -1,35 +1,33 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
+import { Roboto } from "next/font/google";
+import { SKIN_BOOTSTRAP_SCRIPT } from "@/lib/theme";
 import "./globals.css";
 
+const roboto = Roboto({
+  subsets: ["latin", "latin-ext"],
+  weight: ["300", "400", "500", "700", "900"],
+  display: "swap",
+  variable: "--font-roboto"
+});
+
 export const metadata: Metadata = {
-  title: "TMDb → ČSFD Matcher",
-  description: "Nástroj na párovanie TMDb exportu s ČSFD odkazmi. Nahraj CSV alebo JSON, spusti automatické vyhľadávanie a exportuj obohatený súbor.",
-  openGraph: {
-    title: "TMDb → ČSFD Matcher",
-    description: "Páruj TMDb filmy s ČSFD odkazmi jedným kliknutím.",
-    type: "website"
-  }
+  title: "ČSFD Matcher · Filmová databáza",
+  description:
+    "Párovanie TMDb exportu z Filmovej databázy s ČSFD odkazmi a hodnoteniami. Nahraj CSV alebo JSON, spusti párovanie a výsledok naimportuj späť do Filmy.",
+  icons: { icon: "/favicon.svg" }
+};
+
+export const viewport: Viewport = {
+  themeColor: "#1b1b1f",
+  width: "device-width",
+  initialScale: 1
 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="sk" suppressHydrationWarning>
+    <html className={roboto.variable} data-skin="dark" lang="sk" suppressHydrationWarning>
       <head>
-        <script
-          dangerouslySetInnerHTML={{
-            __html: `
-              (function(){
-                try {
-                  var t = localStorage.getItem('theme');
-                  var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-                  var theme = (t === 'light' || t === 'dark') ? t : (prefersDark ? 'dark' : 'light');
-                  document.documentElement.setAttribute('data-theme', theme);
-                  document.documentElement.classList.toggle('dark', theme === 'dark');
-                } catch(e) {}
-              })()
-            `
-          }}
-        />
+        <script dangerouslySetInnerHTML={{ __html: SKIN_BOOTSTRAP_SCRIPT }} />
       </head>
       <body>{children}</body>
     </html>

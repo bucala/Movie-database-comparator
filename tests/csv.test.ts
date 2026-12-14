@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { movieRowsToCsv } from "../lib/csv.ts";
+import { csvRowsToMovies, jsonToMovies, movieRowsToCsv, normalizeRating } from "../lib/csv.ts";
 import type { MovieRow } from "../lib/types.ts";
 
 function makeRow(overrides: Partial<MovieRow> = {}): MovieRow {
@@ -77,5 +77,56 @@ describe("csv utilities", () => {
     const lines = csv.split("\n");
     const dataLine = lines.find((l) => l.includes("42") && !l.includes("#"));
     assert.ok(dataLine?.startsWith("42") || dataLine?.includes(","));
+  });
+});
+
+describe("csv import", () => {
+  it("auto-detects and skips the header row of our own export", () => {
+    const rows = csvRowsToMovies(
+      [
+        ["﻿#", "TMDb ID", "Rok", "Názov", "TMDb Link", "ČSFD Link", "ČSFD Hodnotenie"],
+        ["1", "603", "1999", "Matrix", "https://www.themoviedb.org/movie/603", "https://www.csfd.cz/film/9499-matrix/", "90%"]
+      ],
+      false
+    );
+    assert.equal(rows.length, 1);
+    assert.equal(rows[0].title, "Matrix");
+    assert.equal(rows[0].status, "matched");
+    assert.equal(rows[0].csfdRating, "90%");
+  });
+
+  it("keeps the first row of Filmy's headerless export (with BOM)", () => {
+    const rows = csvRowsToMovies(
+      [
+        ["﻿1", "180", "2002", "Minority Report", "https://www.themoviedb.org/movie/180", "", ""],
+        ["2", "2048", "2004", "Já robot", "", "", ""]
+      ],
+      false
+    );
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].orderNumber, "1");
+    assert.equal(rows[0].status, "idle");
+  });
+
+  it("imports Filmy data.json directly", () => {
+    const rows = jsonToMovies({
+      version: 2,
+      movies: [
+        { id: 1, num: 1, title: "Minority Report", year: 2002, tmdbId: 180, _tmdbUrl: "https://www.themoviedb.org/movie/180", _csfdUrl: "https://www.csfd.cz/film/1-x/", _pctCsfd: 74 },
+        { id: 2, num: 2, title: "Já, robot", year: 2004, tmdbId: null }
+      ]
+    });
+    assert.equal(rows.length, 2);
+    assert.equal(rows[0].tmdbId, "180");
+    assert.equal(rows[0].csfdRating, "74%");
+    assert.equal(rows[0].status, "matched");
+    assert.equal(rows[1].tmdbId, "");
+    assert.equal(rows[1].year, "2004");
+  });
+
+  it("normalizes ratings", () => {
+    assert.equal(normalizeRating("78 %"), "78%");
+    assert.equal(normalizeRating(""), "");
+    assert.equal(normalizeRating("150"), "");
   });
 });

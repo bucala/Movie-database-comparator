@@ -1,147 +1,177 @@
 "use client";
 
-import { useState } from "react";
-import { RatingBadge, StatusBadge } from "@/components/badges";
-import { PencilIcon } from "@/components/icons";
-import type { MovieRow } from "@/lib/types";
+import { memo, useState } from "react";
+import { PctBadge, StatusChip } from "@/components/badges";
+import { ExternalIcon, RefillIcon, StarIcon } from "@/components/icons";
+import { isValidCsfdFilmUrl, normalizeCsfdUrl } from "@/lib/csfd-url";
+import type { CsfdCandidate, MovieRow } from "@/lib/types";
 
-function extractCsfdId(link: string): string {
-  return link.match(/\/film\/(\d+)/)?.[1] ?? "";
-}
+const KIND_LABEL: Record<string, string> = { series: "seriál", tv_film: "TV film", other: "iné" };
 
 type Props = {
   row: MovieRow;
-  showRatingCol: boolean;
+  showRating: boolean;
+  busy: boolean;
   onUpdate: (localId: string, patch: Partial<MovieRow>) => void;
+  onRematch: (localId: string) => void;
+  onPickCandidate: (localId: string, candidate: CsfdCandidate) => void;
+  onFetchRating: (localId: string) => void;
 };
 
-export function MovieTableRow({ row, showRatingCol, onUpdate }: Props) {
+export function extractCsfdId(link: string): string {
+  return link.match(/\/film\/(\d+)/)?.[1] ?? "";
+}
+
+function MovieRowCard({ row, showRating, busy, onUpdate, onRematch, onPickCandidate, onFetchRating }: Props) {
   const [editingRating, setEditingRating] = useState(false);
   const [draftRating, setDraftRating] = useState("");
 
   const csfdId = extractCsfdId(row.csfdLink);
-
-  function startEdit() {
-    setEditingRating(true);
-    setDraftRating(row.csfdRating.replace("%", ""));
-  }
+  const linkInvalid = Boolean(row.csfdLink) && !isValidCsfdFilmUrl(row.csfdLink);
+  const loading = row.status === "loading";
+  const showCandidates =
+    Boolean(row.candidates?.length) && (row.status === "not_found" || row.needsReview);
 
   function commitRating() {
     const raw = draftRating.replace(/[^0-9]/g, "").slice(0, 3);
-    const num = parseInt(raw);
-    const val = raw === "" ? "" : num > 100 ? "100%" : `${num}%`;
-    onUpdate(row.localId, { csfdRating: val });
+    const num = parseInt(raw, 10);
+    onUpdate(row.localId, { csfdRating: raw === "" ? "" : `${Math.min(num, 100)}%` });
     setEditingRating(false);
-    setDraftRating("");
-  }
-
-  function cancelEdit() {
-    setEditingRating(false);
-    setDraftRating("");
   }
 
   return (
-    <tr className="align-top border-t" style={{ borderColor: "var(--border)" }}>
-      <td className="whitespace-nowrap px-4 py-3 text-sm tabular-nums" style={{ color: "var(--text-faint)" }}>
-        {row.orderNumber || "—"}
-      </td>
-      <td className="whitespace-nowrap px-4 py-3 font-medium tabular-nums" style={{ color: "var(--text)" }}>
-        {row.tmdbId}
-      </td>
-      <td className="min-w-64 px-4 py-3">
-        <div className="font-medium" style={{ color: "var(--text)" }}>{row.title}</div>
-        {row.tmdbLink ? (
-          <a
-            className="mt-1 inline-block text-xs underline-offset-2 hover:underline"
-            href={row.tmdbLink}
-            rel="noreferrer"
-            style={{ color: "var(--text-faint)" }}
-            target="_blank"
-          >
-            TMDb
-          </a>
-        ) : null}
-      </td>
-      <td className="whitespace-nowrap px-4 py-3" style={{ color: "var(--text-muted)" }}>
-        {row.year}
-      </td>
-      <td className="min-w-40 px-4 py-3">
-        <StatusBadge status={row.status} />
+    <article className={`mrow${loading ? " is-loading" : ""}${row.needsReview ? " is-review" : ""}`}>
+      <div className="lnum">{row.orderNumber || "—"}</div>
+
+      <div>
+        <div className="ltitle">{row.title || <em style={{ color: "var(--text3)" }}>bez názvu</em>}</div>
+        <div className="lmeta">
+          {row.year ? <span>{row.year}</span> : null}
+          {row.tmdbId ? (
+            row.tmdbLink ? (
+              <a href={row.tmdbLink} rel="noreferrer" target="_blank">TMDb {row.tmdbId}</a>
+            ) : (
+              <span>TMDb {row.tmdbId}</span>
+            )
+          ) : null}
+          {csfdId ? <span>ČSFD {csfdId}</span> : null}
+          <StatusChip row={row} />
+          {row.matchScore != null && row.status === "matched" ? (
+            <span title="Skóre zhody názvu a roku">zhoda {row.matchScore}</span>
+          ) : null}
+        </div>
         {row.message ? (
-          <p className="mt-1 text-xs" style={{ color: "var(--text-faint)" }}>{row.message}</p>
+          <div className={`lmsg${row.status === "error" ? " err" : ""}`}>{row.message}</div>
         ) : null}
-      </td>
-      <td
-        className="whitespace-nowrap px-4 py-3 font-medium tabular-nums"
-        style={{ color: csfdId ? "var(--spruce)" : "var(--text-faint)" }}
-      >
-        {csfdId || "—"}
-      </td>
-      <td className="min-w-80 px-4 py-3">
+      </div>
+
+      <div className="mrow-csfd">
         <input
-          className="w-full rounded-md border px-3 py-2 text-sm outline-none transition"
-          placeholder="https://www.csfd.cz/film/..."
-          style={{ background: "var(--surface)", borderColor: "var(--border)", color: "var(--text)" }}
+          aria-label={`ČSFD odkaz pre ${row.title}`}
+          className={`admin-inp${linkInvalid ? " invalid" : ""}`}
+          placeholder="https://www.csfd.cz/film/…"
+          spellCheck={false}
           type="url"
           value={row.csfdLink}
+          onBlur={(e) => {
+            const v = e.target.value.trim();
+            if (v && isValidCsfdFilmUrl(v)) {
+              const normalized = normalizeCsfdUrl(v);
+              if (normalized !== row.csfdLink) onUpdate(row.localId, { csfdLink: normalized });
+            }
+          }}
           onChange={(e) =>
             onUpdate(row.localId, {
               csfdLink: e.target.value,
-              status: e.target.value ? "matched" : "idle"
+              status: e.target.value.trim() ? "matched" : "idle",
+              needsReview: false
             })
           }
         />
-      </td>
-      {showRatingCol && (
-        <td className="whitespace-nowrap px-4 py-3">
-          {editingRating ? (
+        {showCandidates ? (
+          <div className="cands">
+            <span className="cands-lbl">Kandidáti:</span>
+            {row.candidates!.slice(0, 5).map((c) => (
+              <button
+                key={c.url}
+                className={`cand${c.url === row.csfdLink ? " current" : ""}`}
+                title={`${c.title}${c.altTitles?.length ? ` · ${c.altTitles.join(", ")}` : ""}\n${c.url}`}
+                type="button"
+                onClick={() => onPickCandidate(row.localId, c)}
+              >
+                <span className="cand-t">{c.title}{c.year ? ` (${c.year})` : ""}</span>
+                {c.kind && KIND_LABEL[c.kind] ? <span className="cand-k">{KIND_LABEL[c.kind]}</span> : null}
+                <span className="cand-s">{c.score}</span>
+              </button>
+            ))}
+          </div>
+        ) : null}
+      </div>
+
+      <div className="mrow-side">
+        {showRating ? (
+          editingRating ? (
             <input
               autoFocus
               aria-label="Upraviť hodnotenie"
-              className="w-20 rounded-md border px-2 py-1 text-center text-sm font-bold outline-none transition"
-              placeholder="0-100"
-              style={{ background: "var(--surface)", borderColor: "var(--spruce)", color: "var(--text)" }}
-              type="text"
+              className="pct-edit"
+              inputMode="numeric"
+              placeholder="%"
               value={draftRating}
-              onChange={(e) => setDraftRating(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
               onBlur={commitRating}
+              onChange={(e) => setDraftRating(e.target.value.replace(/[^0-9]/g, "").slice(0, 3))}
               onKeyDown={(e) => {
                 if (e.key === "Enter") commitRating();
-                if (e.key === "Escape") cancelEdit();
+                if (e.key === "Escape") setEditingRating(false);
               }}
             />
           ) : (
-            <button
-              className="group flex items-center gap-1.5 rounded px-1 py-0.5 transition hover:opacity-80"
-              title="Klikni pre úpravu hodnotenia"
-              type="button"
-              onClick={startEdit}
-            >
-              {row.csfdRating ? (
-                <RatingBadge rating={row.csfdRating} />
-              ) : (
-                <span className="text-xs" style={{ color: "var(--text-faint)" }}>—</span>
-              )}
-              <PencilIcon />
-            </button>
-          )}
-        </td>
-      )}
-      <td className="whitespace-nowrap px-4 py-3">
-        {row.csfdLink ? (
-          <a
-            className="font-semibold underline-offset-2 hover:underline"
-            href={row.csfdLink}
-            rel="noreferrer"
-            style={{ color: "var(--spruce)" }}
-            target="_blank"
+            <PctBadge
+              rating={row.csfdRating}
+              title="Klikni pre ručnú úpravu hodnotenia"
+              onClick={() => {
+                setDraftRating(row.csfdRating.replace(/[^0-9]/g, ""));
+                setEditingRating(true);
+              }}
+            />
+          )
+        ) : null}
+        {showRating ? (
+          <button
+            aria-label="Načítať hodnotenie z ČSFD"
+            className="icon-btn"
+            disabled={busy || !csfdId}
+            title="Načítať hodnotenie z ČSFD"
+            type="button"
+            onClick={() => onFetchRating(row.localId)}
           >
-            Otvoriť
-          </a>
-        ) : (
-          <span style={{ color: "var(--text-faint)" }}>—</span>
-        )}
-      </td>
-    </tr>
+            <StarIcon size={16} />
+          </button>
+        ) : null}
+        <button
+          aria-label="Hľadať znova na ČSFD"
+          className={`icon-btn${loading ? " spin" : ""}`}
+          disabled={busy || !row.title}
+          title="Hľadať znova na ČSFD"
+          type="button"
+          onClick={() => onRematch(row.localId)}
+        >
+          <RefillIcon size={16} />
+        </button>
+        <a
+          aria-disabled={!csfdId}
+          aria-label="Otvoriť na ČSFD"
+          className="icon-btn"
+          href={csfdId ? row.csfdLink : undefined}
+          rel="noreferrer"
+          target="_blank"
+          title="Otvoriť na ČSFD"
+        >
+          <ExternalIcon />
+        </a>
+      </div>
+    </article>
   );
 }
+
+export const MovieTableRow = memo(MovieRowCard);
