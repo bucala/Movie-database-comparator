@@ -175,6 +175,7 @@ function verdictOf(wanted: WantedFilm, film: CsfdFilm, facts: Facts): Verdict {
     (director === "same" && !title.sibling && years <= 1 && sharedCast >= 2 && sameLength) ||
     (director === "unknown" && sameTitle && years <= 1 && (sharedCast >= 1 || sameLength)) ||
     director === "respelled" ||
+    (sameId && closeTitle && years <= 1) ||
     (sameId && director !== "other" && years <= 3 && (closeTitle || director === "same" || sharedCast >= 1 || sameLength));
 
   if (confirmed) {

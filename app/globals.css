@@ -263,7 +263,8 @@ kbd { display: inline-block; min-width: 20px; padding: 1px 5px; border-radius: 6
 .why-warn { color: var(--warn); }
 .why-bad { color: var(--err); }
 .conflicts { margin-bottom: 8px; }
-.conflicts li { display: flex; flex-wrap: wrap; align-items: center; gap: 0 8px; color: var(--err); }
+.conflicts li { display: flex; gap: 8px; color: var(--err); }
+.conflicts svg { flex-shrink: 0; margin-top: 4px; }
 .tools { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 
 .empty { display: flex; flex-direction: column; align-items: center; gap: 14px; padding: 56px 20px; text-align: center; }

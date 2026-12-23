@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { checkSites, conflictsOf, crossCheckPatch } from "../lib/crosscheck.ts";
+import { checkSites, conflictsOf, crossCheck } from "../lib/crosscheck.ts";
 import { importText } from "../lib/import.ts";
+import { wantedOf } from "../lib/rows.ts";
 import { imdbIdFrom, rtIdFrom, siteUrl } from "../lib/sites.ts";
 import type { MovieRow, Site, WikidataFilm } from "../lib/types.ts";
 
@@ -23,7 +24,7 @@ function row(change: object = {}): MovieRow {
   return importText(JSON.stringify({ movies: [movie] })).rows[0];
 }
 const csfd = (id: number, slug = "film") => ({ _csfdUrl: `https://www.csfd.cz/film/${id}-${slug}/`, _pctCsfd: 50 });
-const checked = (movie: MovieRow, films: WikidataFilm[]) => ({ ...movie, ...crossCheckPatch(movie, films) });
+const checked = (movie: MovieRow, films: WikidataFilm[]) => ({ ...movie, ...crossCheck(movie, films).patch });
 const states = (movie: MovieRow) => Object.fromEntries(checkSites(movie).map(({ site, state }) => [site, state])) as Record<Site, string>;
 const texts = (movie: MovieRow) => conflictsOf(movie).map(({ text }) => text);
 
@@ -57,7 +58,7 @@ describe("krížová kontrola", () => {
 
   it("TMDb číslo iného filmu ohlási a nič z neho neprevezme", () => {
     const movie = checked(row({ tmdbId: 98631 }), [POSLOVE]);
-    assert.deepEqual(texts(movie), ["TMDb: odkaz patrí filmu Messengers 2 (2009)"]);
+    assert.deepEqual(texts(movie), ["TMDb: číslo patrí filmu Messengers 2 (2009)"]);
     assert.equal(movie.imdbId, undefined);
     assert.equal(movie.crossIds?.csfd, undefined);
   });
@@ -83,6 +84,66 @@ describe("krížová kontrola", () => {
     // Bez TMDb čísla na jednej zo strán sa z rozdielnej réžie nič nevyvodzuje.
     const withoutNumber = { ...trump, ids: { ...trump.ids, tmdb: [] } };
     assert.equal(states(checked(row(apprentice), [withoutNumber])).csfd, "unknown");
+  });
+
+  it("inak zapísanú réžiu neberie ako chybu, keď sa čísla zhodujú", () => {
+    const bent: WikidataFilm = {
+      ids: { tmdb: ["505579"], imdb: ["tt4242158"], csfd: ["594471"], rt: [] },
+      titles: ["Bent"],
+      directors: ["Robert Moresco"],
+      year: "2018"
+    };
+    const movie = checked(
+      row({ title: "Křivák", year: 2018, director: "Bobby Moresco", tmdbId: 505579, ...csfd(594471, "krivak") }),
+      [bent]
+    );
+    assert.deepEqual(states(movie), { csfd: "ok", imdb: "ok", tmdb: "ok", rt: "missing" });
+  });
+
+  it("keď nesedí iba rok, pár potvrdí a povie, že zlý je rok", () => {
+    const standIn: WikidataFilm = {
+      ids: { tmdb: ["633908"], imdb: ["tt9310460"], csfd: ["820098"], rt: [] },
+      titles: ["The Stand In"],
+      directors: ["Jamie Babbit"],
+      year: "2020"
+    };
+    const zaskok = { title: "Záskok", director: "Jamie Babbit", tmdbId: 633908, ...csfd(820098, "zaskok") };
+    const allFine = { csfd: "ok", imdb: "ok", tmdb: "ok", rt: "missing" };
+    const nextYear = checked(row({ ...zaskok, year: 2021 }), [standIn]);
+    assert.deepEqual([states(nextYear), texts(nextYear)], [allFine, []]);
+    const wrongYear = checked(row({ ...zaskok, year: 1997 }), [standIn]);
+    assert.deepEqual([states(wrongYear), texts(wrongYear)], [allFine, ["Rok: film je z roku 2020, v databáze je 1997"]]);
+    assert.equal(wantedOf(wrongYear).year, "2020", "na ČSFD sa porovnáva so skutočným rokom");
+  });
+
+  it("jedno číslo so zlým rokom nestačí, môže patriť novšej verzii filmu", () => {
+    const venom: WikidataFilm = {
+      ids: { tmdb: ["335983"], imdb: ["tt1270797"], csfd: ["191196"], rt: [] },
+      titles: ["Venom"],
+      directors: ["Ruben Fleischer"],
+      year: "2018"
+    };
+    const older = { title: "Venom", year: 2005, director: "Ruben Fleischer", tmdbId: 335983 };
+    const movie = checked(row({ ...older, ...csfd(222444, "venom") }), [venom]);
+    assert.deepEqual(texts(movie), ["TMDb: číslo patrí filmu Venom (2018)"]);
+    assert.equal(movie.crossIds?.csfd, undefined);
+  });
+
+  it("keď používateľ potvrdí film na ČSFD, zlé je naše TMDb číslo", () => {
+    const awake: WikidataFilm = {
+      ids: { tmdb: ["615658"], imdb: ["tt10418662"], csfd: ["1021113"], rt: [] },
+      titles: ["Awake"],
+      directors: ["Mark Raso"],
+      year: "2021"
+    };
+    const movie = checked(
+      row({ title: "Probuzení", year: 2021, director: "Rumi Kaul", tmdbId: 915498, ...csfd(1021113, "probuzeni") }),
+      [awake]
+    );
+    const [conflict] = conflictsOf(movie);
+    assert.equal(conflict.text, "ČSFD: odkaz patrí filmu Awake (2021), réžia Mark Raso");
+    assert.match(conflict.hint!, /oprav TMDb číslo na 615658/);
+    assert.deepEqual(texts({ ...movie, manual: true }), ["TMDb: film na ČSFD má číslo 615658"]);
   });
 
   it("dva záznamy toho istého filmu spojí, krátku predlohu nie", () => {

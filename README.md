@@ -39,6 +39,8 @@ Rovnaký názov má veľa filmov a rok sa medzi TMDb a ČSFD bežne líši. Náz
 
 - **Zapíše sám** iba film s potvrdenou totožnosťou: sedí réžia, herci, dĺžka alebo ČSFD číslo z Wikidata a nič tomu
   neodporuje.
+- **Bez zhody názvu nezapíše nič.** Réžia v databáze pochádza zvyčajne z TMDb, takže pri zlom TMDb čísle by sedela aj
+  pri cudzom filme. Keď Wikidata český názov nemá, rozhodne stránka na ČSFD.
 - **Dá na rozhodnutie** film s rovnakým názvom, ale inou réžiou, dvoch rovnocenných kandidátov, seriál alebo nezvyčajný
   rozdiel hodnotení (napríklad ČSFD 48 % oproti 77 % na IMDb a TMDb).
 - **Existujúci pár nikdy neprepíše.** Ak nájde lepší, iba ho ponúkne.
@@ -47,10 +49,15 @@ Rovnaký názov má veľa filmov a rok sa medzi TMDb a ČSFD bežne líši. Náz
 
 ## 🔎 Krížová kontrola
 
-[Wikidata](https://www.wikidata.org) má pri filme jeho čísla na ČSFD, IMDb, TMDb aj Rotten Tomatoes. Jedným dotazom sa
-skontroluje sto filmov bez návštevy týchto stránok. Rozpor sa ukáže aj s filmom, ktorému odkaz v skutočnosti patrí.
-Chýbajúce odkazy na IMDb a Rotten Tomatoes sa doplnia do balíčka. Páry, ktoré Wikidata potvrdí, už netreba na ČSFD
-otvárať; ostatné sa dajú overiť priamo tam.
+[Wikidata](https://www.wikidata.org) má pri filme jeho čísla na ČSFD, IMDb, TMDb aj Rotten Tomatoes. Párovač sa jej
+pýta po sto filmoch (najprv nájde filmy, potom ich údaje) a na tie stránky pritom vôbec nejde. Na databáze s
+1779 filmami je to 18 dotazov a asi 10 sekúnd.
+
+- Potvrdené páry už netreba na ČSFD otvárať.
+- K zlému páru pripraví správny film na rozhodnutie a povie, komu terajší odkaz patrí.
+- Doplní chýbajúce ČSFD páry a odkazy na IMDb a Rotten Tomatoes, ak film potvrdzuje názov alebo terajší pár.
+- Upozorní na **zlý rok** a na **zlé TMDb číslo** v databáze. Tie sa opravujú vo Filmy.
+- Čo nevie potvrdiť, dá sa overiť priamo na ČSFD: najprv podozrivé páry, potom všetky zvyšné.
 
 Podozrivé páry sú označené hneď po nahratí: odkaz vedie na iný názov, alebo sa hodnotenia príliš líšia.
 
@@ -60,7 +67,10 @@ Párovanie je zámerne pomalé.
 
 - Vždy ide iba jedna stránka naraz, medzi stránkami sú aspoň 2 sekundy a po každom filme pauza 3 sekundy
   (v nastaveniach 2 až 15).
-- Na film stačia zvyčajne jedna až dve stránky. Prečítané sa pamätá deň.
+- Film, ktorého ČSFD číslo pozná Wikidata, sa nehľadá, otvorí sa rovno jeho stránka. Na skutočnej databáze bez
+  jediného ČSFD odkazu by sa hľadalo iba pri 40 filmoch z 1779. Prečítané sa pamätá deň.
+- `robots.txt` ČSFD zakazuje automatom stránky hľadania (`/hledat`), stránky filmov nie. Tam, kde to prekáža, sa dá
+  film vyhľadať ručne tlačidlom **Hľadať na ČSFD** a odkaz vložiť.
 - Keď ČSFD nestíha alebo odmieta, párovač sa jej minútu až štvrť hodiny vôbec nepýta a potom pokračuje tým istým filmom.
   Po piatich čakaniach za sebou beh ukončí.
 - Bot-ochranu Anubis rieši server rovnako ako [Filmy](https://github.com/bucala/Filmy) a získanú cookie si pamätá.
@@ -147,9 +157,10 @@ tests/                        # testy bez prístupu na internet
 ## 📝 Changelog
 
 ### v0.6.0 — 2026-12-23
-- 🎯 **Správny film, nie iba rovnaký názov**: o páre rozhoduje réžia, herci, dĺžka a číslo z Wikidata. Nejasné filmy
-  čakajú na rozhodnutie s návrhmi a dôvodmi
-- 🔎 **Krížová kontrola** ČSFD, IMDb, TMDb a Rotten Tomatoes cez Wikidata, podozrivé páry sú označené hneď po nahratí
+- 🎯 **Správny film, nie iba rovnaký názov**: o páre rozhoduje réžia, herci, dĺžka a číslo z Wikidata, a bez zhody
+  názvu sa nič nezapíše samo. Nejasné filmy čakajú na rozhodnutie s návrhmi a dôvodmi
+- 🔎 **Krížová kontrola** ČSFD, IMDb, TMDb a Rotten Tomatoes cez Wikidata: pripraví opravy bez návštevy ČSFD,
+  upozorní na zlý rok a zlé TMDb číslo, podozrivé páry označí hneď po nahratí
 - 📦 **Balíček pre Filmy**: iba zmenené filmy aj s pôvodnou hodnotou. Import vo Filmy ukáže náhľad a dá sa vrátiť
 - 📥 Rozpoznanie súboru podľa obsahu: jeden film, výber, celá databáza, starší export aj rozrobená práca
 - 🤝 Šetrnejšie k ČSFD: jedna stránka naraz, pauzy, denná pamäť a čakanie pri preťažení

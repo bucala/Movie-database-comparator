@@ -51,8 +51,17 @@ export type Site = "csfd" | "imdb" | "tmdb" | "rt";
 
 /** Výsledok krížovej kontroly: čísla toho istého filmu podľa Wikidata. */
 export type CrossIds = Partial<Record<Site, string>> & {
-  /** Naše čísla, ktoré patria inému filmu: „csfd:372802“ → „Poslové (2004)“ */
-  foreign?: Record<string, string>;
+  /** Naše čísla, ktoré patria inému filmu; kľúč je napríklad „csfd:372802“. */
+  foreign?: Record<string, ForeignFilm>;
+  /** Skutočný rok filmu, ak je ten v databáze zlý. */
+  year?: string;
+};
+
+export type ForeignFilm = {
+  /** „Poslové (2009)“ */
+  name: string;
+  /** Jeho TMDb číslo, ak sa volá ako náš film. Zlý potom nemusí byť odkaz, ale naše TMDb číslo. */
+  tmdb?: string;
 };
 
 export type MovieRow = CsfdPair & {
@@ -116,6 +125,7 @@ export type CsfdFilmResponse = ApiFailure & {
 /** Film vo Wikidata so všetkými jeho číslami. */
 export type WikidataFilm = {
   ids: Record<Site, string[]>;
+  /** Prvý je pôvodný názov, ak je v latinke. */
   titles: string[];
   directors: string[];
   year?: string;

@@ -42,8 +42,10 @@ export type CheckOffer = {
   /** ČSFD páry, ktoré potvrdila Wikidata. */
   confirmed: number;
   /** Doplnené odkazy. */
-  filled: { imdb: number; rt: number };
-  /** Filmy, ktorých odkazy patria rôznym filmom. */
+  filled: { csfd: number; imdb: number; rt: number };
+  /** Zlé ČSFD páry, ku ktorým je správny film pripravený na rozhodnutie. */
+  wrong: number;
+  /** Filmy s iným rozporom medzi databázami. */
   conflicts: number;
   suspicious: { count: number; ms: number };
   all: { count: number; ms: number };
@@ -103,7 +105,10 @@ export function createMatcher(deps: MatcherDeps) {
     const ids = new Set(rows.map((row) => row.localId));
     const before = new Map(state.rows.filter((row) => ids.has(row.localId)).map((row) => [row.localId, row]));
     if (!before.size) return;
-    patchRows(new Map([...before].map(([id, row]) => [id, change(row)])));
+    const patches = new Map([...before].map(([id, row]) => [id, change(row)]));
+    // Kto rozhodol o páre, nepotrebuje jeho kontrolu, ktorá ešte len čaká.
+    runner.drop(new Set([...patches].filter(([, patch]) => "manual" in patch || "csfdLink" in patch).map(([id]) => id)));
+    patchRows(patches);
 
     const undo = () => {
       if (undoLast !== undo) return;
@@ -165,10 +170,12 @@ export function createMatcher(deps: MatcherDeps) {
 
     /** Porovná odkazy medzi databázami a povie, koľko párov treba ešte pozrieť na ČSFD. */
     async crossCheck(): Promise<CheckOffer | null> {
-      const count = (key: "imdbId" | "rtId") => state.rows.filter((row) => row[key]).length;
-      const before = { imdb: count("imdbId"), rt: count("rtId") };
+      const count = (key: "csfdLink" | "imdbId" | "rtId" | "needsReview") => state.rows.filter((row) => row[key]).length;
+      const totals = () => ({ csfd: count("csfdLink"), imdb: count("imdbId"), rt: count("rtId"), wrong: count("needsReview") });
+      const before = totals();
       const { finished, available } = await runner.lookup();
       if (!finished) return null;
+      const after = totals();
       const plan = planCheck(state.rows);
       const evidence = [{ field: "id" as const, state: "ok" as const, text: "Potvrdzuje Wikidata" }];
       patchRows(new Map(plan.confirmed.map((row) => [row.localId, { evidence }])));
@@ -178,8 +185,9 @@ export function createMatcher(deps: MatcherDeps) {
       };
       return {
         confirmed: plan.confirmed.length,
-        filled: { imdb: count("imdbId") - before.imdb, rt: count("rtId") - before.rt },
-        conflicts: state.rows.filter((row) => conflictsOf(row).length).length,
+        filled: { csfd: after.csfd - before.csfd, imdb: after.imdb - before.imdb, rt: after.rt - before.rt },
+        wrong: after.wrong - before.wrong,
+        conflicts: state.rows.filter((row) => !row.needsReview && conflictsOf(row).length).length,
         suspicious: offer(plan.suspicious.length),
         all: offer(plan.suspicious.length + plan.unverified.length),
         wikidataAvailable: available
@@ -193,9 +201,10 @@ export function createMatcher(deps: MatcherDeps) {
       run(rows.map((row) => ({ id: row.localId, action: "check" })), "Kontrola párov");
     },
 
-    /** Jeden film: overí pár, alebo ho vyhľadá. */
+    /** Jeden film: overí pár, alebo ho nájde. */
     verify(row: MovieRow) {
-      run([{ id: row.localId, action: row.csfdLink ? "check" : "search" }], row.title);
+      const find = row.manual ? "search" : "find"; // „nie je na ČSFD“ si používateľ práve rozmyslel
+      run([{ id: row.localId, action: row.csfdLink ? "check" : find }], row.title);
     },
 
     searchAgain(row: MovieRow) {
@@ -209,7 +218,7 @@ export function createMatcher(deps: MatcherDeps) {
     pick(row: MovieRow, film: CsfdCandidate) {
       const { withRating } = deps.settings();
       const name = `${film.title}${film.year ? ` (${film.year})` : ""}`;
-      decide([row], () => ({ ...pairPatch(film, withRating), manual: true }), `${row.title} → ${name}`);
+      decide([row], () => ({ ...pairPatch(row, film, withRating), manual: true }), `${row.title} → ${name}`);
       if (!film.rating) loadRatings([row]);
     },
 
@@ -256,13 +265,19 @@ export function createMatcher(deps: MatcherDeps) {
       decide([row], () => ({ csfdRating }), `${row.title}: hodnotenie ${csfdRating || "zmazané"}`);
     },
 
-    /** Naraz prijme všetky návrhy s potvrdenou totožnosťou. */
+    /**
+     * Naraz prijme všetky návrhy s potvrdenou totožnosťou. Návrh z Wikidata sa pri čítaní
+     * hodnotenia ešte porovná so stránkou ČSFD, preto sa nepovažuje za určený ručne.
+     */
     acceptSuggestions() {
       const rows = sureSuggestions(state.rows);
       const { withRating } = deps.settings();
       decide(
         rows,
-        (row) => ({ ...pairPatch(row.candidates![0], withRating), manual: true }),
+        (row) => {
+          const [film] = row.candidates!;
+          return { ...pairPatch(row, film, withRating), ...(film.fromPage ? { manual: true } : {}) };
+        },
         `Použité návrhy: ${films(rows.length)}`
       );
       loadRatings(rows.filter((row) => !row.candidates![0].rating));

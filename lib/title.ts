@@ -108,6 +108,14 @@ export function compareTitles(candidateTitle: string, wantedTitle: string): Titl
   return { similarity: Math.max(0, Math.min(1, similarity)), sibling, partial };
 }
 
+const CLOSE_TITLE = 0.8;
+
+/** Ten istý názov, prípadne s preklepom alebo podtitulom navyše; iný diel série nie. */
+export function isSameTitle(titleA: string, titleB: string): boolean {
+  const { similarity, sibling } = compareTitles(titleA, titleB);
+  return similarity >= CLOSE_TITLE && !sibling;
+}
+
 /** Dlhší názov je ten istý, iba s podtitulom navyše („Ad Astra“ × „Ad Astra: Osudová mise“). */
 export function isExtendedTitle(titleA: string, titleB: string): boolean {
   const [short, long] = [titleA, titleB].map((title) => canonicalTitle(title).split(" ")).sort((a, b) => a.length - b.length);

@@ -7,7 +7,7 @@ import { SiteLinks } from "@/components/SiteLinks";
 import { conflictsOf } from "@/lib/crosscheck";
 import { csfdSearchUrl, csfdSlugTitle, isValidCsfdFilmUrl } from "@/lib/csfd-url";
 import type { Matcher } from "@/lib/matcher";
-import { changeNote, splitCandidates, stateOf } from "@/lib/rows";
+import { changeNote, isSuspicious, splitCandidates, stateOf } from "@/lib/rows";
 import { imdbIdFrom, rtIdFrom } from "@/lib/sites";
 import type { CsfdKind, Evidence, MovieRow } from "@/lib/types";
 
@@ -47,7 +47,10 @@ export const FilmRow = memo(function FilmRow(props: Props) {
             {row.directors ? <span className="directors">{row.directors.join(", ")}</span> : null}
           </small>
         </th>
-        <td className="c-year">{row.year || "–"}</td>
+        <td className="c-year">
+          {row.year || "–"}
+          {row.crossIds?.year ? <small className="note">má byť {row.crossIds.year}</small> : null}
+        </td>
         <td className="c-state">
           <StateBadge label={state.label} tone={state.tone} />
         </td>
@@ -211,7 +214,9 @@ const KIND: Partial<Record<CsfdKind, string>> = {
 function Detail({ row, active, working, withRating, matcher }: Props) {
   const { current, suggestions } = splitCandidates(row);
   const deciding = Boolean(row.needsReview);
-  const hint = (key: string) => (active ? key : undefined);
+  /** Potvrdený pár netreba potvrdzovať, aj keď má film iný rozpor. */
+  const doubtful = deciding || (isSuspicious(row) && !row.manual && !row.evidence);
+  const hint = (key: string) => (deciding && active ? key : undefined);
   return (
     <>
       <Conflicts matcher={matcher} row={row} />
@@ -224,7 +229,7 @@ function Detail({ row, active, working, withRating, matcher }: Props) {
         />
         {row.csfdLink ? (
           <Compared
-            action={deciding ? { label: "Ponechať", hint: hint("P"), run: () => matcher.keep(row) } : undefined}
+            action={doubtful ? { label: "Ponechať", hint: hint("P"), run: () => matcher.keep(row) } : undefined}
             evidence={current?.evidence ?? row.evidence}
             facts={current ? [KIND[current.kind], ...factsOf(current), current.altTitles?.[0]] : []}
             label="Terajší pár"
@@ -240,7 +245,7 @@ function Detail({ row, active, working, withRating, matcher }: Props) {
               key={film.url}
               action={{
                 label: "Použiť",
-                hint: deciding ? hint(String(index + 1)) : undefined,
+                hint: hint(String(index + 1)),
                 primary: best,
                 run: () => matcher.pick(row, film)
               }}
@@ -278,25 +283,25 @@ function Detail({ row, active, working, withRating, matcher }: Props) {
   );
 }
 
-/** Odkazy, ktoré podľa krížovej kontroly patria inému filmu. */
+/** Odkazy, ktoré podľa krížovej kontroly patria inému filmu, a zlý rok. */
 function Conflicts({ row, matcher }: { row: MovieRow; matcher: Matcher }) {
   const conflicts = conflictsOf(row);
   if (!conflicts.length) return null;
   const imdbId = row.crossIds?.imdb;
   return (
     <ul className="conflicts">
-      {conflicts.map(({ site, text }) => (
-        <li key={site}>
+      {conflicts.map(({ about, text, hint }) => (
+        <li key={about}>
           <WarnIcon size={14} />
           <span>
             {text}
-            {site === "tmdb" ? ". Číslo treba opraviť vo Filmy." : null}
+            {hint ? `. ${hint}` : null}{" "}
+            {about === "imdb" && imdbId ? (
+              <button className="link-btn" type="button" onClick={() => matcher.fixImdb(row)}>
+                Opraviť na {imdbId}
+              </button>
+            ) : null}
           </span>
-          {site === "imdb" && imdbId ? (
-            <button className="link-btn" type="button" onClick={() => matcher.fixImdb(row)}>
-              Opraviť na {imdbId}
-            </button>
-          ) : null}
         </li>
       ))}
     </ul>

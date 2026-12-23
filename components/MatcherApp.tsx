@@ -135,7 +135,7 @@ export function MatcherApp() {
       counts.changed && plural(counts.changed, "zmena ČSFD", "zmeny ČSFD", "zmien ČSFD"),
       update.rows.some((row) => "imdbUrl" in row || "rtUrl" in row) && "odkazy na IMDb a Rotten Tomatoes"
     ];
-    const waiting = counts.decide ? ` Na rozhodnutie čaká ešte ${films(counts.decide)}.` : "";
+    const waiting = counts.decide ? ` Na rozhodnutie ešte zostáva: ${films(counts.decide)}.` : "";
     setNotice({
       text: `Stiahnuté: ${parts.filter(Boolean).join(" a ")}. Vo Filmy súbor nahraj cez Import ČSFD.${waiting}`,
       goTo: counts.decide ? "decide" : undefined
@@ -169,20 +169,33 @@ export function MatcherApp() {
     const offer = await matcher.crossCheck();
     if (!offer) return;
     const text = describeOffer(offer);
-    if (!offer.all.count) return setNotice({ text });
-    const { suspicious, all } = offer;
+    const { wrong, suspicious, all } = offer;
+    if (!wrong && !all.count) return setNotice({ text });
     setQuestion({
       title: "Krížová kontrola",
       text,
       cancel: "Teraz nie",
       choices: [
+        ...(wrong
+          ? [
+              {
+                label: `Pozrieť zlé páry (${wrong})`,
+                hint: "Ku každému je pripravený návrh, ČSFD sa kvôli tomu neotvára.",
+                primary: true,
+                run: () => show("decide")
+              }
+            ]
+          : []),
         ...(suspicious.count
           ? [
               {
                 label: `Overiť podozrivé na ČSFD (${suspicious.count})`,
                 hint: `Potrvá ${duration(suspicious.ms)}.`,
-                primary: true,
-                run: () => matcher.check(true)
+                primary: !wrong,
+                run: () => {
+                  matcher.check(true);
+                  if (wrong) show("decide");
+                }
               }
             ]
           : []),
@@ -304,14 +317,20 @@ export function MatcherApp() {
 }
 
 /** Výsledok krížovej kontroly jednou vetou za druhou. */
-function describeOffer({ confirmed, filled, conflicts, wikidataAvailable }: CheckOffer): string {
-  const links = [filled.imdb && `${filled.imdb}× IMDb`, filled.rt && `${filled.rt}× Rotten Tomatoes`].filter(Boolean);
+function describeOffer({ confirmed, filled, wrong, conflicts, wikidataAvailable }: CheckOffer): string {
+  const links = [
+    filled.csfd && `${filled.csfd}× ČSFD`,
+    filled.imdb && `${filled.imdb}× IMDb`,
+    filled.rt && `${filled.rt}× Rotten Tomatoes`
+  ].filter(Boolean);
+  const have = (count: number) => plural(count, "film má", "filmy majú", "filmov má");
   return [
     wikidataAvailable ? "" : "Wikidata teraz neodpovedá, preto kontrola nie je úplná.",
-    confirmed && `${plural(confirmed, "pár sedí", "páry sedia", "párov sedí")} vo všetkých databázach.`,
+    confirmed && `${plural(confirmed, "pár je správny", "páry sú správne", "párov je správnych")}.`,
     links.length && `Doplnené odkazy: ${links.join(", ")}.`,
-    conflicts && `${plural(conflicts, "film má", "filmy majú", "filmov má")} odkaz, ktorý patrí inému filmu.`,
-    !confirmed && !links.length && !conflicts && wikidataAvailable && "Nič nové sa nenašlo."
+    wrong && `${have(wrong)} na ČSFD odkaz na iný film.`,
+    conflicts && `${have(conflicts)} iný rozpor, nájdeš ich medzi podozrivými.`,
+    !confirmed && !links.length && !wrong && !conflicts && wikidataAvailable && "Nič nové sa nenašlo."
   ]
     .filter(Boolean)
     .join(" ");

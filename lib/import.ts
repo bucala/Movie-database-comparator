@@ -165,7 +165,7 @@ function restoreProgress(row: MovieRow, item: JsonItem) {
 
 function savedCrossIds(saved: CrossIds): CrossIds {
   const strings = Object.entries(saved).filter(([key, id]) => key !== "foreign" && typeof id === "string");
-  const foreign = Object.entries(saved.foreign ?? {}).filter(([, name]) => typeof name === "string");
+  const foreign = Object.entries(saved.foreign ?? {}).filter(([, film]) => typeof film?.name === "string");
   return { ...Object.fromEntries(strings), ...(foreign.length ? { foreign: Object.fromEntries(foreign) } : {}) };
 }
 

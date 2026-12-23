@@ -167,7 +167,7 @@ describe("rozpracovaná práca", () => {
 
   it("záloha sa načíta späť bez straty", () => {
     const { rows } = load({ movies: [MATRIX, NEW_MOVIE] });
-    Object.assign(rows[0], { needsReview: true, candidates: [candidate], evidence: candidate.evidence, imdbId: "tt0133093", rtId: "m/matrix", crossIds: { csfd: "9499", imdb: "tt0133093", foreign: { "csfd:1": "Iný (1999)" } } });
+    Object.assign(rows[0], { needsReview: true, candidates: [candidate], evidence: candidate.evidence, imdbId: "tt0133093", rtId: "m/matrix", crossIds: { csfd: "9499", imdb: "tt0133093", foreign: { "csfd:1": { name: "Iný (1999)", tmdb: "5" } } } });
     Object.assign(rows[1], { status: "not_found", manual: true });
     const file = load(buildSessionBackup(rows, "data.json z Filmy", "full"));
     assert.deepEqual([file.label, file.scope], ["data.json z Filmy", "full"]);

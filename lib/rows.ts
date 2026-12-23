@@ -60,7 +60,7 @@ export function splitCandidates(row: MovieRow): { current?: CsfdCandidate; sugge
 export function wantedOf(row: MovieRow): WantedFilm {
   return {
     title: row.title,
-    year: row.year,
+    year: row.crossIds?.year ?? row.year,
     otherTitles: row.otherTitles,
     directors: row.directors,
     cast: row.cast,
@@ -70,9 +70,9 @@ export function wantedOf(row: MovieRow): WantedFilm {
   };
 }
 
-/** Podozrivý ČSFD pár alebo rozpor medzi databázami. */
+/** Podozrivý ČSFD pár alebo rozpor medzi databázami, ktorý ešte nečaká na rozhodnutie. */
 export function isSuspicious(row: MovieRow): boolean {
-  return suspicionOf(row) !== null || conflictsOf(row).length > 0;
+  return !row.needsReview && (suspicionOf(row) !== null || conflictsOf(row).length > 0);
 }
 
 /** Pod touto podobnosťou je adresa na ČSFD zrejme iný film (alebo úplne iný preklad). */
@@ -187,16 +187,24 @@ export function rowsToFill(rows: MovieRow[], withRating: boolean): MovieRow[] {
 export type CheckPlan = {
   /** Páry, ktoré potvrdila Wikidata — ČSFD netreba navštíviť. */
   confirmed: MovieRow[];
-  /** Rozpor v krížovej kontrole, iný názov v odkaze alebo nezvyčajný rozdiel hodnotení. */
+  /** Rozpor v krížovej kontrole, iný názov v odkaze, nezvyčajný rozdiel hodnotení alebo neistý návrh z Wikidata. */
   suspicious: MovieRow[];
   /** Nič nápadné, ale istotu dá iba stránka na ČSFD. */
   unverified: MovieRow[];
 };
 
+/** Neistý návrh z Wikidata, ktorému stránka na ČSFD môže istotu ešte dať. */
+function hasUnseenSuggestion(row: MovieRow): boolean {
+  const best = row.needsReview ? row.candidates?.[0] : undefined;
+  return best?.verdict === "maybe" && !best.fromPage && csfdIdFromUrl(best.url) === row.crossIds?.csfd;
+}
+
 /** Rozdelí ešte neoverené páry podľa toho, či a ako naliehavo ich treba pozrieť na ČSFD. */
 export function planCheck(rows: MovieRow[]): CheckPlan {
   const plan: CheckPlan = { confirmed: [], suspicious: [], unverified: [] };
-  for (const row of rows.filter(isUnchecked)) {
+  for (const row of rows) {
+    if (hasUnseenSuggestion(row)) plan.suspicious.push(row);
+    if (!isUnchecked(row)) continue;
     if (row.crossIds?.csfd === csfdIdFromUrl(row.csfdLink)) plan.confirmed.push(row);
     else if (suspicionOf(row)) plan.suspicious.push(row);
     else plan.unverified.push(row);

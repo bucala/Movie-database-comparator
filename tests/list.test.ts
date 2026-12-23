@@ -51,6 +51,13 @@ describe("zoznam filmov", () => {
     assert.deepEqual(titles({ filter: "unrated" }), ["Duna"]);
     assert.deepEqual(titles({ filter: "suspicious" }), ["Ex Machina"]);
   });
+
+  it("podozrivý je aj film so zlým rokom, nie však ten, ktorý už čaká na rozhodnutie", () => {
+    const [bohyne, matrix, exMachina] = rows;
+    const list = [bohyne, { ...matrix, crossIds: { csfd: "9499", year: "2003" } }, { ...exMachina, needsReview: true }];
+    const found = listRows(list, { search: "", filter: "suspicious", sort: "order", descending: false });
+    assert.deepEqual(found.map((row) => row.title), ["Matrix"]);
+  });
 });
 
 describe("fronty", () => {
