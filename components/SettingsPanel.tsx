@@ -1,172 +1,155 @@
 "use client";
 
-import { useEffect } from "react";
-import { GearIcon } from "@/components/icons";
+import { Dialog } from "@/components/Dialog";
+import { CloseIcon } from "@/components/icons";
+import type { Prefs } from "@/hooks/usePrefs";
 import { SKINS, type Skin } from "@/lib/theme";
-import { MATCH_DELAY_DEFAULT_MS, MATCH_DELAY_MAX_MS, MATCH_DELAY_MIN_MS } from "@/lib/types";
+import { MATCH_DELAY_MAX_MS, MATCH_DELAY_MIN_MS } from "@/lib/types";
 
-export const APP_VERSION = "0.5.0";
+export const APP_VERSION = "0.6.0";
 
 type Props = {
   open: boolean;
   onClose: () => void;
   skin: Skin;
   onSkinChange: (skin: Skin) => void;
-  skipFirstRow: boolean;
-  onSkipFirstRowChange: (v: boolean) => void;
-  ignoreRating: boolean;
-  onIgnoreRatingChange: (v: boolean) => void;
-  matchDelayMs: number;
-  onMatchDelayChange: (v: number) => void;
-  apiToken: string;
-  onApiTokenChange: (v: string) => void;
+  prefs: Prefs;
+  onPrefsChange: (change: Partial<Prefs>) => void;
+  hasRows: boolean;
+  onBackup: () => void;
+  onClear: () => void;
 };
 
-function Switch({ checked, onChange, label }: { checked: boolean; onChange: (v: boolean) => void; label: string }) {
-  return (
-    <span className="sw">
-      <input aria-label={label} checked={checked} role="switch" type="checkbox" onChange={(e) => onChange(e.target.checked)} />
-      <span className="sw-track" />
-      <span className="sw-thumb" />
-    </span>
-  );
-}
-
 export function SettingsPanel(props: Props) {
-  const { open, onClose } = props;
-
-  useEffect(() => {
-    if (!open) return;
-    function onKey(e: KeyboardEvent) {
-      if (e.key === "Escape") onClose();
-    }
-    document.addEventListener("keydown", onKey);
-    document.body.style.overflow = "hidden";
-    return () => {
-      document.removeEventListener("keydown", onKey);
-      document.body.style.overflow = "";
-    };
-  }, [open, onClose]);
-
-  if (!open) return null;
-
+  const { open, onClose, skin, onSkinChange, prefs, onPrefsChange, hasRows, onBackup, onClear } = props;
   return (
-    <div aria-label="Nastavenia" aria-modal="true" className="sett-ov" role="dialog">
-      <div className="sett-inner">
-        <div className="sett-title">
-          <span>
-            <GearIcon />
-            Nastavenia
-          </span>
-          <button className="admin-close" type="button" onClick={onClose}>
-            ✕ Zavrieť
-          </button>
-        </div>
+    <Dialog className="sett" open={open} titleId="sett-title" onClose={onClose}>
+      <div className="sett-head">
+        <h2 id="sett-title">Nastavenia</h2>
+        <button aria-label="Zavrieť nastavenia" className="btn icon" type="button" onClick={onClose}>
+          <CloseIcon />
+        </button>
+      </div>
 
-        <div className="sett-sec">Vzhľad</div>
-        <div className="skin-grid" role="radiogroup" aria-label="Skin">
-          {SKINS.map((s) => (
-            <button
-              key={s.id}
-              aria-checked={props.skin === s.id}
-              className={`skin-chip${props.skin === s.id ? " active" : ""}`}
-              role="radio"
-              type="button"
-              onClick={() => props.onSkinChange(s.id)}
-            >
-              <span className="skin-prev" aria-hidden="true">
-                {s.swatch.map((c) => (
-                  <span key={c} style={{ background: c }} />
+      <section>
+        <h3>Párovanie</h3>
+        <div className="sett-row">
+          <label htmlFor="delay">
+            Pauza medzi filmami: <b>{prefs.delayMs / 1000} s</b>
+            <small>
+              Filmy idú po jednom a po každom sa čaká, aby ČSFD nebola preťažená. Dlhšia pauza je k nej ohľaduplnejšia.
+            </small>
+          </label>
+          <input
+            id="delay"
+            max={MATCH_DELAY_MAX_MS}
+            min={MATCH_DELAY_MIN_MS}
+            step={500}
+            type="range"
+            value={prefs.delayMs}
+            onChange={(event) => onPrefsChange({ delayMs: Number(event.target.value) })}
+          />
+        </div>
+        <label className="sett-row is-inline">
+          <span>
+            Hodnotenia z ČSFD
+            <small>Pri párovaní zapisovať aj hodnotenie v percentách.</small>
+          </span>
+          <input
+            checked={prefs.withRating}
+            className="switch"
+            role="switch"
+            type="checkbox"
+            onChange={(event) => onPrefsChange({ withRating: event.target.checked })}
+          />
+        </label>
+        <div className="sett-row">
+          <label htmlFor="token">
+            Prístupový token
+            <small>
+              Iba ak má server nastavenú premennú <code>CSFD_API_TOKEN</code>. Ukladá sa len v tomto prehliadači.
+            </small>
+          </label>
+          <input
+            autoComplete="off"
+            className="field"
+            id="token"
+            type="password"
+            value={prefs.apiToken}
+            onChange={(event) => onPrefsChange({ apiToken: event.target.value })}
+          />
+        </div>
+      </section>
+
+      <section>
+        <h3>Vzhľad</h3>
+        <div className="skins" role="radiogroup" aria-label="Farby">
+          {SKINS.map(({ id, name, desc, swatch }) => (
+            <label key={id} className="skin" title={desc}>
+              <input checked={skin === id} name="skin" type="radio" onChange={() => onSkinChange(id)} />
+              <span className="skin-swatch" aria-hidden="true">
+                {swatch.map((color) => (
+                  <i key={color} style={{ background: color }} />
                 ))}
               </span>
-              <span className="skin-info">
-                <span className="skin-name">
-                  {s.name} <span className="skin-mode">{s.mode}</span>
-                </span>
-                <span className="skin-desc">{s.desc}</span>
-              </span>
-              <span className="skin-check" aria-hidden="true" />
-            </button>
+              {name}
+            </label>
           ))}
         </div>
+      </section>
 
-        <div className="sett-sec">Párovanie</div>
-        <div className="sett-grp">
-          <label className="sett-row">
-            <div>
-              <div className="sett-row-t">Načítavať ČSFD hodnotenie</div>
-              <div className="sett-row-h">Pri každom spárovanom filme stiahne aj % hodnotenie. Vypnutím je párovanie rýchlejšie.</div>
-            </div>
-            <Switch checked={!props.ignoreRating} label="Načítavať hodnotenie" onChange={(v) => props.onIgnoreRatingChange(!v)} />
-          </label>
-          <label className="sett-row">
-            <div>
-              <div className="sett-row-t">Vždy ignorovať prvý riadok CSV</div>
-              <div className="sett-row-h">Hlavička exportu matchera sa rozpozná automaticky — toto zapni iba pri inej hlavičke.</div>
-            </div>
-            <Switch checked={props.skipFirstRow} label="Ignorovať prvý riadok" onChange={props.onSkipFirstRowChange} />
-          </label>
-          <div className="sett-row" style={{ display: "block" }}>
-            <label className="sett-row-t" htmlFor="match-delay">
-              Oneskorenie medzi filmami: <b>{props.matchDelayMs} ms</b>
-            </label>
-            <div className="sett-row-h" style={{ marginBottom: 8 }}>
-              Ohľaduplnosť voči ČSFD. Pri chybách „Príliš veľa požiadaviek“ ho zvýš.
-            </div>
-            <input
-              className="range"
-              id="match-delay"
-              max={MATCH_DELAY_MAX_MS}
-              min={MATCH_DELAY_MIN_MS}
-              step={50}
-              type="range"
-              value={props.matchDelayMs}
-              onChange={(e) => props.onMatchDelayChange(Number(e.target.value))}
-            />
-            <div className="range-scale">
-              <span>{MATCH_DELAY_MIN_MS} ms</span>
-              <button className="link-btn" type="button" onClick={() => props.onMatchDelayChange(MATCH_DELAY_DEFAULT_MS)}>
-                Predvolené
-              </button>
-              <span>{MATCH_DELAY_MAX_MS} ms</span>
-            </div>
-          </div>
-        </div>
-
-        <div className="sett-sec">Prístup k API</div>
-        <div className="sett-grp">
-          <div className="sett-row" style={{ display: "block" }}>
-            <label className="sett-row-t" htmlFor="api-token">Interný token (CSFD_API_TOKEN)</label>
-            <div className="sett-row-h" style={{ marginBottom: 8 }}>
-              Potrebný iba ak je na Verceli nastavená premenná <code>CSFD_API_TOKEN</code>. Ukladá sa len v tomto prehliadači.
-            </div>
-            <input
-              autoComplete="off"
-              className="admin-inp"
-              id="api-token"
-              placeholder="Token z Vercelu"
-              type="password"
-              value={props.apiToken}
-              onChange={(e) => props.onApiTokenChange(e.target.value)}
-            />
-          </div>
-        </div>
-
-        <div className="sett-sec">Použitie s Filmy</div>
-        <div className="sett-grp">
-          <div className="sett-row" style={{ display: "block" }}>
-            <div className="sett-row-h" style={{ marginTop: 0 }}>
-              1. Vo Filmy: <b>Nastavenia → Export CSV</b> (alebo nahraj priamo <code>data.json</code>).<br />
-              2. Tu: <b>Nahrať CSV</b> → <b>Spárovať</b>, nejasné riadky („Overiť“) skontroluj a vyber kandidáta.<br />
-              3. <b>Export CSV / JSON</b> a vo Filmy <b>Import z ČSFD matchera</b> — páruje sa podľa TMDb ID, inak podľa #.
-            </div>
-          </div>
-        </div>
-
-        <p className="sett-key-st" style={{ marginTop: 24, textAlign: "center" }}>
-          ČSFD Matcher v{APP_VERSION}
+      <section>
+        <h3>Rozrobená práca</h3>
+        <p className="sett-note">
+          Ukladá sa sama v tomto prehliadači. Zálohu môžeš neskôr nahrať späť, aj na inom počítači.
         </p>
-      </div>
-    </div>
+        <div className="sett-btns">
+          <button className="btn" disabled={!hasRows} type="button" onClick={onBackup}>
+            Stiahnuť zálohu
+          </button>
+          <button className="btn danger" disabled={!hasRows} type="button" onClick={onClear}>
+            Vymazať zoznam
+          </button>
+        </div>
+      </section>
+
+      <section>
+        <h3>Spolupráca s Filmy</h3>
+        <ol className="sett-steps">
+          <li>
+            Vo Filmy otvor <b>Nastavenia → Dáta → Export pre párovač</b>, alebo sem nahraj celý <code>data.json</code>.
+            Jeden film pošleš rovno z jeho detailu cez <b>Párovanie ČSFD</b>.
+          </li>
+          <li>
+            Klikni na <b>Dopárovať</b> a rozhodni nejasné filmy.
+          </li>
+          <li>
+            Stiahni <b>Balíček pre Filmy</b> a vo Filmy ho nahraj cez <b>Import ČSFD</b>. Pred zápisom uvidíš náhľad zmien.
+          </li>
+        </ol>
+      </section>
+
+      <section className="only-keyboard">
+        <h3>Klávesy pri rozhodovaní</h3>
+        <dl className="keys">
+          <dt>1–5</dt>
+          <dd>použiť návrh</dd>
+          <dt>P</dt>
+          <dd>ponechať pár</dd>
+          <dt>N</dt>
+          <dd>nie je na ČSFD</dd>
+          <dt>O</dt>
+          <dd>hľadať na ČSFD</dd>
+          <dt>Z</dt>
+          <dd>vrátiť späť</dd>
+          <dt>↑ ↓</dt>
+          <dd>iný film</dd>
+          <dt>/</dt>
+          <dd>hľadať v zozname</dd>
+        </dl>
+      </section>
+
+      <p className="sett-version">Párovač ČSFD {APP_VERSION}</p>
+    </Dialog>
   );
 }

@@ -1,81 +1,130 @@
-import { TtlCache } from "./api-guard";
-import { csfdGet } from "./csfd-fetch";
-import {
-  AUTO_MATCH_THRESHOLD,
-  buildCsfdSearchUrl,
-  buildSearchQueries,
-  extractCandidates,
-  extractFilmPageCandidate,
-  extractRating,
-  isAmbiguousCandidates,
-  mergeCandidates,
-  normalizeCsfdUrl
-} from "./csfd-match";
-import type { CsfdCandidate } from "./types";
+import { csfdGet } from "./csfd-fetch.ts";
+import { buildSearchQueries, decide, hasIdentity, judgeFilm, pageCouldDecide } from "./csfd-match.ts";
+import { parseFilmPage, parseSearchPage } from "./csfd-parse.ts";
+import { csfdFilmUrl, csfdIdFromUrl, csfdSearchUrl, normalizeCsfdUrl } from "./csfd-url.ts";
+import { normalizeText } from "./title.ts";
+import { TtlCache } from "./ttl-cache.ts";
+import type { CsfdCandidate, CsfdFilm, Verdict, WantedFilm } from "./types.ts";
+
+/*
+ * Párovanie jedného filmu s čo najmenším počtom stránok ČSFD:
+ *   1. ak ČSFD ID pozná Wikidata, otvorí sa rovno stránka filmu (1 stránka),
+ *   2. inak hľadanie podľa názvu a stránka najlepšieho kandidáta (2 stránky),
+ *   3. ďalšie dotazy a stránky iba vtedy, keď ešte môžu rozhodnúť.
+ * Všetko prečítané sa pamätá deň, takže opakované párovanie ČSFD nezaťaží.
+ */
+
+const MAX_SEARCH_PAGES = 3;
+const MAX_FILM_PAGES = 2;
 
 const DAY_MS = 24 * 60 * 60 * 1000;
-const searchCache = new TtlCache<SearchResult>(DAY_MS, 1000);
-const ratingCache = new TtlCache<string | null>(DAY_MS, 3000);
+const searchCache = new TtlCache<CsfdFilm[]>(DAY_MS, 1500);
+const filmCache = new TtlCache<CsfdFilm>(DAY_MS, 3000);
 
-export type SearchResult = {
-  best: CsfdCandidate | null;
-  candidates: CsfdCandidate[];
-  ambiguous: boolean;
-  /** Rating, ak ho máme „zadarmo“ (ČSFD presmerovalo hľadanie priamo na film). */
-  rating?: string | null;
-};
+type Visit = { pages: number };
 
-/**
- * Vyhľadá film na ČSFD. Skúša postupne viac dotazov (názov, hlavný názov,
- * názov + rok) a skončí, keď nájde jednoznačného dostatočne dobrého kandidáta.
- */
-export async function searchCsfd(title: string, year: string): Promise<SearchResult & { cached: boolean }> {
-  const cacheKey = `${title.toLocaleLowerCase("cs-CZ")}::${year}`;
-  const cached = searchCache.get(cacheKey);
-  if (cached) return { ...cached, cached: true };
+export type MatchResult = { verdict: Verdict; candidates: CsfdCandidate[]; pages: number };
 
-  let merged: CsfdCandidate[] = [];
-  let directRating: string | null | undefined;
+export async function matchFilm(wanted: WantedFilm, withRating: boolean): Promise<MatchResult> {
+  const visit: Visit = { pages: 0 };
+  const films = new Map<string, CsfdFilm>();
+  const add = (film: CsfdFilm) => {
+    const id = csfdIdFromUrl(film.url);
+    if (film.fromPage || !films.get(id)?.fromPage) films.set(id, { ...films.get(id), ...film });
+  };
+  const current = () => decide(wanted, Array.from(films.values()));
 
-  for (const query of buildSearchQueries(title, year)) {
-    const res = await csfdGet(buildCsfdSearchUrl(query));
-    if (res.status >= 400) throw new Error(`ČSFD vrátilo HTTP ${res.status}.`);
-
-    let found: CsfdCandidate[];
-    if (/\/film\/\d+/.test(new URL(res.url).pathname)) {
-      // Hľadanie presmerovalo rovno na stránku filmu.
-      const direct = extractFilmPageCandidate(res.body, res.url, title, year);
-      found = direct ? [direct] : [];
-      directRating = extractRating(res.body);
-      if (direct) ratingCache.set(direct.url, directRating);
-    } else {
-      found = extractCandidates(res.body, title, year);
+  let filmPages = 0;
+  /** Otvára stránky vybraných kandidátov, kým je čo rozhodnúť. */
+  const openPages = async (pick: (candidates: CsfdCandidate[]) => CsfdCandidate | undefined) => {
+    while (filmPages < MAX_FILM_PAGES) {
+      const { verdict, candidates } = current();
+      const next = verdict === "sure" ? undefined : pick(candidates);
+      if (!next) return;
+      filmPages += 1;
+      add((await loadFilm(next.url, visit)) ?? { ...next, fromPage: true });
     }
+  };
 
-    merged = mergeCandidates(merged, found);
-    const best = merged[0];
-    if (best && best.score >= AUTO_MATCH_THRESHOLD && !isAmbiguousCandidates(merged)) break;
+  if (wanted.csfdId) {
+    const film = await loadFilm(csfdFilmUrl(wanted.csfdId), visit);
+    if (film) add(film);
   }
 
-  const result: SearchResult = {
-    best: merged[0] ?? null,
-    candidates: merged.slice(0, 8),
-    ambiguous: isAmbiguousCandidates(merged),
-    ...(directRating !== undefined ? { rating: directRating } : {})
-  };
-  searchCache.set(cacheKey, result);
-  return { ...result, cached: false };
+  for (const query of buildSearchQueries(wanted).slice(0, MAX_SEARCH_PAGES)) {
+    if (current().verdict === "sure") break;
+    (await searchFilms(query, visit)).forEach(add);
+    // Sľubného kandidáta over hneď, je to lacnejšie než ďalšie hľadanie.
+    await openPages((candidates) =>
+      candidates.find((c) => pageCouldDecide(wanted, c) && c.evidence.every((e) => e.state !== "bad"))
+    );
+    // Bez réžie či hercov ďalšie hľadanie nič nerozhodne — vyberie používateľ.
+    const best = current().candidates[0];
+    if (best && best.verdict !== "no" && !hasIdentity(wanted)) break;
+  }
+  await openPages((candidates) => candidates.find((c) => pageCouldDecide(wanted, c)));
+
+  let { verdict, candidates } = current();
+  if (verdict === "sure" && withRating && !candidates[0].fromPage) {
+    const film = await loadFilm(candidates[0].url, visit);
+    if (film) add(film);
+    ({ verdict, candidates } = current());
+  }
+  return { verdict, candidates: candidates.slice(0, 8), pages: visit.pages };
 }
 
-/** % hodnotenie filmu (napr. „78%“) alebo null, ak ho film nemá. */
-export async function fetchCsfdRating(filmUrl: string): Promise<string | null> {
-  const url = normalizeCsfdUrl(filmUrl);
-  const cached = ratingCache.get(url);
-  if (cached !== null) return cached;
+/** Jedna stránka filmu porovnaná s filmom z databázy; null = film na ČSFD nie je. */
+export async function readFilm(
+  url: string,
+  wanted: WantedFilm
+): Promise<{ film: CsfdCandidate | null; pages: number }> {
+  const visit: Visit = { pages: 0 };
+  const film = await loadFilm(normalizeCsfdUrl(url), visit);
+  return { film: film && judgeFilm(wanted, film), pages: visit.pages };
+}
 
+/** Iba pre testy. */
+export function clearCsfdCaches() {
+  searchCache.clear();
+  filmCache.clear();
+}
+
+async function searchFilms(query: string, visit: Visit): Promise<CsfdFilm[]> {
+  const key = normalizeText(query);
+  const cached = searchCache.get(key);
+  if (cached) return cached;
+
+  visit.pages += 1;
+  const res = await csfdGet(csfdSearchUrl(query));
+  if (res.status >= 400) throw new Error(`ČSFD vrátila HTTP ${res.status}.`);
+
+  let films: CsfdFilm[];
+  if (/\/film\/\d+/.test(new URL(res.url).pathname)) {
+    // Jediný výsledok: ČSFD presmerovala rovno na film.
+    const film = parseFilmPage(res.body, res.url);
+    films = film ? [rememberFilm(film)] : [];
+  } else {
+    films = parseSearchPage(res.body);
+    if (!films.length && !/hled|hľad/i.test(res.body)) throw new Error("ČSFD vrátila nečakanú stránku.");
+  }
+  searchCache.set(key, films);
+  return films;
+}
+
+async function loadFilm(url: string, visit: Visit): Promise<CsfdFilm | null> {
+  const cached = filmCache.get(csfdIdFromUrl(url));
+  if (cached) return cached;
+
+  visit.pages += 1;
   const res = await csfdGet(url);
-  if (res.status >= 400) throw new Error(`ČSFD vrátilo HTTP ${res.status}.`);
-  const rating = extractRating(res.body);
-  if (rating) ratingCache.set(url, rating);
-  return rating;
+  if (res.status === 404 || res.status === 410) return null;
+  if (res.status >= 400) throw new Error(`ČSFD vrátila HTTP ${res.status}.`);
+  const film = parseFilmPage(res.body, res.url);
+  if (!film) throw new Error("Stránku filmu na ČSFD sa nepodarilo prečítať.");
+  return rememberFilm(film);
+}
+
+function rememberFilm(film: CsfdFilm): CsfdFilm {
+  filmCache.set(csfdIdFromUrl(film.url), film);
+  return film;
 }

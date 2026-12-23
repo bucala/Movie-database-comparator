@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import https from "node:https";
+import { createPacer } from "./pace.ts";
 
 /*
  * Server-side fetch voči ČSFD.
@@ -16,12 +17,21 @@ import https from "node:https";
  *
  * Navyše oproti Filmy si auth cookie pamätáme v rámci inštancie servera,
  * takže pri hromadnom párovaní sa PoW rieši raz, nie pri každom filme.
+ *
+ * Ohľaduplnosť: stránky sa sťahujú po jednej s rozostupom CSFD_GAP_MS. Keď
+ * ČSFD odpovie, že nestíha, alebo nás nepustí, ďalšie požiadavky sa na ňu
+ * istý čas vôbec neposielajú a klient dostane informáciu, dokedy má počkať.
  */
 
 export const CSFD_USER_AGENT =
   "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
 
-const REQUEST_TIMEOUT_MS = 7000;
+/** Najmenší rozostup medzi dvoma stránkami ČSFD. */
+export const CSFD_GAP_MS = 2000;
+const BUSY_PAUSE_MIN_MS = 60_000;
+const BUSY_PAUSE_MAX_MS = 15 * 60_000;
+
+const REQUEST_TIMEOUT_MS = 12_000;
 const POW_TIME_BUDGET_MS = 5000;
 const POW_MAX_NONCE = 10_000_000;
 const MAX_REDIRECTS = 4;
@@ -34,11 +44,24 @@ export type CsfdResponse = {
   headers: Record<string, string | string[] | undefined>;
 };
 
-export class CsfdBlockedError extends Error {
-  constructor(message = "ČSFD bot-ochrana (Anubis) nepustila požiadavku.") {
+/** ČSFD nestíha alebo nás nepúšťa — treba počkať, nie skúšať ďalej. */
+export class CsfdBusyError extends Error {
+  retryAfterMs: number;
+
+  constructor(message: string, retryAfterMs = 0) {
     super(message);
-    this.name = "CsfdBlockedError";
+    this.name = "CsfdBusyError";
+    this.retryAfterMs = retryAfterMs;
   }
+}
+
+let pacer = createPacer(CSFD_GAP_MS);
+let refusals = 0;
+
+/** Iba pre testy: vynuluje pauzy a nastaví rozostup. */
+export function resetCsfdPace(gapMs = CSFD_GAP_MS) {
+  pacer = createPacer(gapMs);
+  refusals = 0;
 }
 
 // Cookie jar v pamäti inštancie (Anubis auth token platí niekoľko dní).
@@ -165,18 +188,18 @@ async function passAnubis(agent: https.Agent, url: URL, first: CsfdResponse): Pr
   const data = extractJsonScript<AnubisChallenge>(first.body, "anubis_challenge");
   const challenge = data?.challenge;
   const rules = data?.rules;
-  if (!challenge || !rules) throw new CsfdBlockedError();
+  if (!challenge || !rules) throw new CsfdBusyError("ČSFD nepustila požiadavku.");
 
   // Staršie Anubis verzie posielajú challenge ako reťazec, novšie ako objekt.
   const randomData = typeof challenge === "string" ? challenge : challenge.randomData;
   const challengeId = typeof challenge === "string" ? undefined : challenge.id;
-  if (!randomData) throw new CsfdBlockedError();
+  if (!randomData) throw new CsfdBusyError("ČSFD nepustila požiadavku.");
   if (rules.algorithm && rules.algorithm !== "fast" && rules.algorithm !== "slow") {
-    throw new CsfdBlockedError(`ČSFD bot-ochrana používa nepodporovaný algoritmus „${rules.algorithm}“.`);
+    throw new CsfdBusyError(`ČSFD zmenila ochranu proti robotom („${rules.algorithm}“), párovanie ju zatiaľ nepozná.`);
   }
 
   const solved = solvePow(randomData, rules.difficulty ?? 4);
-  if (!solved) throw new CsfdBlockedError("Nepodarilo sa včas vyriešiť ČSFD bot-ochranu.");
+  if (!solved) throw new CsfdBusyError("Nepodarilo sa včas prejsť ochranou ČSFD.");
 
   const basePrefix = extractJsonScript<string>(first.body, "anubis_base_prefix") ?? "";
   const params = new URLSearchParams({
@@ -204,10 +227,48 @@ function assertCsfdUrl(url: URL) {
   }
 }
 
-/** GET na ČSFD s automatickým prejdením Anubis výzvy. */
+/**
+ * Načíta stránku ČSFD (vrátane prejdenia Anubis výzvy). Požiadavky idú po
+ * jednej s rozostupom; počas vynútenej pauzy sa na ČSFD nepošle nič.
+ */
 export async function csfdGet(href: string): Promise<CsfdResponse> {
   const url = new URL(href);
   assertCsfdUrl(url);
+  return pacer.run(async () => {
+    const pausedFor = pacer.pausedFor();
+    if (pausedFor > 0) throw new CsfdBusyError("ČSFD nestíha, čakám s ďalšími požiadavkami.", pausedFor);
+    try {
+      const res = await loadPage(url);
+      if (res.status === 403) throw new CsfdBusyError("ČSFD nepustila požiadavku.");
+      if (res.status === 429 || res.status >= 500) {
+        throw new CsfdBusyError(`ČSFD nestíha (HTTP ${res.status}).`, parseRetryAfter(res.headers["retry-after"]));
+      }
+      refusals = 0;
+      return res;
+    } catch (error) {
+      if (error instanceof CsfdBusyError) {
+        // Každé ďalšie odmietnutie zdvojnásobí pauzu.
+        error.retryAfterMs = Math.min(
+          BUSY_PAUSE_MAX_MS,
+          Math.max(error.retryAfterMs, BUSY_PAUSE_MIN_MS * 2 ** refusals)
+        );
+        refusals += 1;
+        pacer.pause(error.retryAfterMs);
+      }
+      throw error;
+    }
+  });
+}
+
+/** Hlavička Retry-After: sekundy alebo dátum → ms. */
+function parseRetryAfter(value: string | string[] | undefined): number {
+  const text = String(Array.isArray(value) ? value[0] : (value ?? "")).trim();
+  if (/^\d+$/.test(text)) return Number(text) * 1000;
+  const date = Date.parse(text);
+  return Number.isNaN(date) ? 0 : Math.max(0, date - Date.now());
+}
+
+async function loadPage(url: URL): Promise<CsfdResponse> {
   // Jedno kept-alive spojenie: výzva sa musí vyriešiť a uplatniť na tom istom.
   const agent = new https.Agent({ keepAlive: true, maxSockets: 1 });
   try {
@@ -218,7 +279,7 @@ export async function csfdGet(href: string): Promise<CsfdResponse> {
         // Cookie mohla byť viazaná na inú IP (serverless) — skús raz nanovo.
         resetCsfdCookies();
         res = await passAnubis(agent, url, await followRedirects(agent, url));
-        if (isAnubisChallenge(res.body)) throw new CsfdBlockedError();
+        if (isAnubisChallenge(res.body)) throw new CsfdBusyError("ČSFD nepustila požiadavku.");
       }
     }
     return res;

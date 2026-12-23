@@ -1,33 +1,42 @@
-import type { MovieRow } from "@/lib/types";
+import { CheckIcon, CloseIcon, WarnIcon } from "@/components/icons";
+import type { RowState } from "@/lib/rows";
+import type { Evidence } from "@/lib/types";
 
-const statusLabels: Record<MovieRow["status"], string> = {
-  idle: "Čaká",
-  loading: "Hľadám…",
-  matched: "Spárované",
-  not_found: "Nenašlo sa",
-  error: "Chyba"
+/** Farba podľa hodnotenia, rovnaké hranice ako vo Filmy. */
+function pctClass(value: number): string {
+  if (Number.isNaN(value)) return "pct-none";
+  return value >= 70 ? "pct-g" : value >= 50 ? "pct-a" : "pct-b";
+}
+
+export function PctBadge({ rating = "" }: { rating?: string }) {
+  const value = parseInt(rating, 10);
+  return <span className={`pct ${pctClass(value)}`}>{Number.isNaN(value) ? "–" : `${value}%`}</span>;
+}
+
+export function StateBadge({ label, tone }: Pick<RowState, "label" | "tone"> | { label: string; tone: "busy" }) {
+  return <span className={`badge badge-${tone}`}>{label}</span>;
+}
+
+const STATE = {
+  ok: { icon: CheckIcon, label: "sedí" },
+  warn: { icon: WarnIcon, label: "pozor" },
+  bad: { icon: CloseIcon, label: "nesedí" }
 };
 
-export function StatusChip({ row }: { row: Pick<MovieRow, "status" | "needsReview"> }) {
-  if (row.status === "matched" && row.needsReview) {
-    return <span className="st st-review">Overiť</span>;
-  }
-  return <span className={`st st-${row.status}`}>{statusLabels[row.status]}</span>;
-}
-
-export function pctClass(rating: string): string {
-  const n = parseInt(rating, 10);
-  if (Number.isNaN(n)) return "pct-none";
-  return n >= 70 ? "pct-g" : n >= 50 ? "pct-a" : "pct-b";
-}
-
-/** ČSFD % odznak — rovnaký ako karta filmu vo Filmy. */
-export function PctBadge({ rating, onClick, title }: { rating: string; onClick?: () => void; title?: string }) {
-  const n = parseInt(rating, 10);
+/** Dôvody, prečo je to (alebo nie je) ten istý film. */
+export function Why({ evidence }: { evidence: Evidence[] }) {
   return (
-    <button className={`pct-badge ${pctClass(rating)}`} title={title} type="button" onClick={onClick}>
-      <span className="pct-badge-lbl">ČSFD</span>
-      <span className="pct-badge-val">{Number.isNaN(n) ? "—" : `${n}%`}</span>
-    </button>
+    <ul className="why">
+      {evidence.map(({ state, text }) => {
+        const { icon: Icon, label } = STATE[state] ?? STATE.warn;
+        return (
+          <li key={text} className={`why-${state}`}>
+            <Icon size={12} />
+            <span className="sr-only">{label}: </span>
+            {text}
+          </li>
+        );
+      })}
+    </ul>
   );
 }

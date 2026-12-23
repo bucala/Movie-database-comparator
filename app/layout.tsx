@@ -11,9 +11,9 @@ const roboto = Roboto({
 });
 
 export const metadata: Metadata = {
-  title: "ČSFD Matcher · Filmová databáza",
+  title: "Párovač ČSFD · Filmová databáza",
   description:
-    "Párovanie TMDb exportu z Filmovej databázy s ČSFD odkazmi a hodnoteniami. Nahraj CSV alebo JSON, spusti párovanie a výsledok naimportuj späť do Filmy.",
+    "Nájde filmom z Filmovej databázy správnu stránku a hodnotenie na ČSFD a skontroluje odkazy na IMDb, TMDb a Rotten Tomatoes.",
   icons: { icon: "/favicon.svg" }
 };
 
